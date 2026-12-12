@@ -280,8 +280,9 @@ class JobUpdate(BaseModel):
 
 
 @router.get("/tasks")
-def tasks_list(db: Session = Depends(get_db)):
-    return tasks_svc.list_open(db)
+def tasks_list(limit: int = 100, db: Session = Depends(get_db)):
+    """Open tasks, soonest due first. Capped (default 100, max 500) so a huge list never floods the dashboard."""
+    return tasks_svc.list_open(db)[:max(1, min(limit, 500))]
 
 
 @router.post("/tasks")

@@ -138,6 +138,41 @@ def test_nothing_returned_when_even_the_best_is_under_the_floor(db, monkeypatch)
     assert embeddings.semantic_search(db, "q", include_private=True) == []
 
 
+def test_numpy_and_pure_python_rankings_agree(db, semantic, monkeypatch):
+    for text in ["puppy dog", "jazz music", "flight plane", "pizza dinner", "dog dog puppy", "plane seat flight airline"]:
+        mem.remember(db, text)
+    q = embeddings.embed(["dog"], kind="query")[0]
+    fast = embeddings._rank(db, q, 10)
+    monkeypatch.setattr(embeddings, "np", None)
+    slow = embeddings._rank(db, q, 10)
+
+    def by_score(ranking):  # exact ties (identical vectors) may come out in either order, so compare per score
+        groups = {}
+        for i, s in ranking:
+            groups.setdefault(round(s, 4), set()).add(i)
+        return groups
+
+    assert by_score(fast) == by_score(slow) and len(fast) == len(slow)
+    assert [round(s, 4) for _, s in fast] == [round(s, 4) for _, s in slow]
+
+
+def test_matrix_cache_follows_new_and_forgotten_memories(db, semantic):
+    a = mem.remember(db, "puppy")
+    assert [m.id for m in mem.search(db, "dog", include_private=False)] == [a.id]
+    b = mem.remember(db, "canine dog")  # added after the matrix was built
+    assert {m.id for m in mem.search(db, "dog", include_private=False)} == {a.id, b.id}
+    mem.forget(db, a.id)
+    assert [m.id for m in mem.search(db, "dog", include_private=False)] == [b.id]
+
+
+def test_private_candidates_do_not_crowd_out_visible_results(db, semantic):
+    for i in range(60):
+        mem.remember(db, f"health doctor puppy dog {i}")  # private, and a perfect match for "dog"
+    visible = mem.remember(db, "canine")
+    hits = mem.search(db, "dog", include_private=False)
+    assert [m.id for m in hits] == [visible.id]
+
+
 def test_vectors_are_unit_length_and_roundtrip(db, semantic):
     m = mem.remember(db, "puppy puppy dog")
     v = embeddings.unpack(db.get(MemoryEmbedding, m.id).vector)

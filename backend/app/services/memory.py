@@ -82,6 +82,7 @@ def forget(db: Session, memory_id: int) -> bool:
     emb = db.get(MemoryEmbedding, memory_id)
     if emb:
         db.delete(emb)
+        embeddings.invalidate()
     db.delete(m)
     db.commit()
     return True

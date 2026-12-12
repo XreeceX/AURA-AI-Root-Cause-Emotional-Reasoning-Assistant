@@ -45,6 +45,16 @@ Writing: AURA drafts emails and messages in your style (`draft_message`), keeps 
 
 In the dashboard: chat, memory (add/delete), next-7-days calendar, the approval queue, and a list of what was last sent to Claude. Try: "Remember that I prefer window seats", "Add dentist tomorrow 3pm for an hour", "Delete the dentist event" (this one waits for your approval).
 
+## Evaluations (measure, don't guess)
+```bash
+cd backend
+../.venv/Scripts/python evals/privacy_eval.py          # keyword router on labelled phrases (tuned vs held-out)
+../.venv/Scripts/python evals/semantic_eval.py --combined   # the real privacy gate (needs Ollama)
+../.venv/Scripts/python evals/tooluse_eval.py          # 16 commands through the local model (needs Ollama)
+../.venv/Scripts/python evals/perf_check.py 5000       # speed with a large synthetic dataset
+../.venv/Scripts/python -m ruff check app tests evals  # lint (pip install ruff)
+```
+
 ## Tests
 ```bash
 cd backend
