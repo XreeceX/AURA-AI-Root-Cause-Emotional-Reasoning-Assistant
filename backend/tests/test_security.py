@@ -129,6 +129,8 @@ def test_every_state_changing_endpoint_blocks_cross_site_origins(client):
         ("post", "/api/tasks", {"title": "x"}), ("post", "/api/jobs", {"company": "a", "role": "b"}),
         ("post", "/api/calendar/import", {"ics": "x"}), ("post", "/api/brief", None),
         ("put", "/api/drafts/1", {"body": "x"}), ("post", "/api/drafts/1/send", None),
+        ("post", "/api/private/task/1", {"private": False}), ("post", "/api/notifications/1/read", None),
+        ("post", "/api/tasks/1/complete", None), ("put", "/api/jobs/1", {"status": "applied"}),
     ]:
         r = getattr(client, method)(path, headers=evil, **({"json": body} if body is not None else {}))
         assert r.status_code == 403, f"{method.upper()} {path} accepted a cross-site request"

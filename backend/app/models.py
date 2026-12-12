@@ -34,6 +34,7 @@ class Event(SQLModel, table=True):
     start: datetime
     end: datetime
     notes: str = ""
+    private: bool = False  # private items never go to a cloud model
     created_at: datetime = Field(default_factory=_now)
 
 
@@ -53,6 +54,7 @@ class Task(SQLModel, table=True):
     title: str
     due: Optional[datetime] = None
     done: bool = False
+    private: bool = False
     created_at: datetime = Field(default_factory=_now)
     completed_at: Optional[datetime] = None
 
@@ -66,6 +68,7 @@ class Job(SQLModel, table=True):
     status: str = "saved"  # saved | applied | interview | offer | rejected | withdrawn
     notes: str = ""
     fit_score: int = 0  # 0-100, how well it matches your profile
+    private: bool = False
     created_at: datetime = Field(default_factory=_now)
     updated_at: datetime = Field(default_factory=_now)
 
@@ -109,6 +112,7 @@ class Draft(SQLModel, table=True):
     body: str
     original_body: str = ""  # what AURA wrote; kept so your edits can teach it your style
     status: str = "draft"  # draft | sent | discarded
+    private: bool = False
     created_at: datetime = Field(default_factory=_now)
 
 

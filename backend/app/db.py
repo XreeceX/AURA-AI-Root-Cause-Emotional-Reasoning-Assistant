@@ -1,4 +1,4 @@
-from sqlalchemy import text
+from sqlalchemy import inspect, text
 from sqlmodel import Session, SQLModel, create_engine
 
 from . import models  # noqa: F401  (registers tables)
@@ -39,11 +39,66 @@ def reset_engine():
     _engine = None
 
 
+SCHEMA_VERSION = 2  # bump when a data migration is added to MIGRATIONS below
+
+
+class SchemaTooNew(RuntimeError):
+    pass
+
+
+def _literal(value) -> str:
+    if isinstance(value, bool):
+        return "1" if value else "0"
+    if isinstance(value, (int, float)):
+        return repr(value)
+    return "'" + str(value).replace("'", "''") + "'"
+
+
+def _add_missing_columns(conn) -> list:
+    """Forward-only, additive migration: `create_all` makes new tables but never touches existing ones,
+    so any column added to a model since the database was created is added here."""
+    insp = inspect(conn)
+    added = []
+    for table in SQLModel.metadata.sorted_tables:
+        if not insp.has_table(table.name):
+            continue
+        have = {c["name"] for c in insp.get_columns(table.name)}
+        for col in table.columns:
+            if col.name in have:
+                continue
+            default = col.default.arg if col.default is not None and not callable(col.default.arg) else None
+            if not col.nullable and default is None:
+                raise RuntimeError(f"cannot add NOT NULL column {table.name}.{col.name} without a default")
+            ddl = f'ALTER TABLE "{table.name}" ADD COLUMN "{col.name}" {col.type.compile(conn.dialect)}'
+            if default is not None:
+                ddl += f" DEFAULT {_literal(default)}"
+            conn.execute(text(ddl))
+            added.append(f"{table.name}.{col.name}")
+    return added
+
+
+# (version, function(conn)) for changes that need more than adding a column. None yet.
+MIGRATIONS: list = []
+
+
 def init_db():
     SQLModel.metadata.create_all(engine())
     with engine().begin() as conn:
+        version = conn.execute(text("PRAGMA user_version")).scalar() or 0
+        if version > SCHEMA_VERSION:
+            raise SchemaTooNew(f"This database is from a newer AURA (schema {version}, this build knows {SCHEMA_VERSION}). "
+                               "Refusing to open it so nothing is damaged. Update AURA instead.")
+        added = _add_missing_columns(conn)
+        for target, fn in MIGRATIONS:
+            if version < target:
+                fn(conn)
         for ddl in _FTS_DDL:
             conn.execute(text(ddl))
+        if version < SCHEMA_VERSION:
+            conn.execute(text(f"PRAGMA user_version = {SCHEMA_VERSION}"))
+    if added:
+        from .core import audit
+        audit.log("schema_migrated", added=added)
 
 
 def get_session() -> Session:

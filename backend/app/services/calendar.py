@@ -9,6 +9,7 @@ from typing import List, Optional, Protocol
 
 from sqlmodel import Session, select
 
+from ..core.profile import looks_private
 from ..models import Event
 
 
@@ -34,7 +35,7 @@ class LocalCalendar:
     def create_event(self, title, start, end, notes=""):
         if end <= start:
             raise ValueError("end must be after start")
-        e = Event(title=title.strip(), start=start, end=end, notes=notes)
+        e = Event(title=title.strip(), start=start, end=end, notes=notes, private=looks_private(title, notes))
         self.db.add(e)
         self.db.commit()
         self.db.refresh(e)

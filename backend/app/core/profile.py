@@ -39,6 +39,14 @@ def cloud_view(profile: Dict[str, Any]) -> Dict[str, Any]:
     return view
 
 
+def looks_private(*texts: str) -> bool:
+    """True if any text trips the privacy router (used to flag new items private automatically)."""
+    from .privacy import decide
+
+    topics = private_topics(load_profile())
+    return any(decide(t, topics).route == "local" for t in texts if t)
+
+
 def private_topics(profile: Dict[str, Any]):
     """Your never-send topics plus the built-in baseline (unless you turn the baseline off)."""
     from .privacy import BASELINE_TOPICS

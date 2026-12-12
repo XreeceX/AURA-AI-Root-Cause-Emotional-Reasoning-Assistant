@@ -11,7 +11,7 @@ from typing import Any, Dict, List, Optional
 
 from sqlmodel import Session, select
 
-from ..core.profile import load_profile
+from ..core.profile import load_profile, looks_private
 from ..models import Job
 
 STATUSES = ("saved", "applied", "interview", "offer", "rejected", "withdrawn")
@@ -47,7 +47,7 @@ def add(db: Session, company: str, role: str, location: str = "", url: str = "",
     if not company.strip() or not role.strip():
         raise ValueError("company and role are required")
     j = Job(company=company.strip(), role=role.strip(), location=location, url=url, notes=notes,
-            fit_score=fit_score(role, location, notes, load_profile()))
+            fit_score=fit_score(role, location, notes, load_profile()), private=looks_private(company, role, notes))
     db.add(j)
     db.commit()
     db.refresh(j)

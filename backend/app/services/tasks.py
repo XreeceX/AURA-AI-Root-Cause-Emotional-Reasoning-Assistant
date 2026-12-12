@@ -4,6 +4,7 @@ from typing import List, Optional
 
 from sqlmodel import Session, select
 
+from ..core.profile import looks_private
 from ..models import Task
 
 
@@ -11,7 +12,7 @@ def add(db: Session, title: str, due: Optional[datetime] = None) -> Task:
     title = title.strip()
     if not title:
         raise ValueError("task needs a title")
-    t = Task(title=title, due=due)
+    t = Task(title=title, due=due, private=looks_private(title))
     db.add(t)
     db.commit()
     db.refresh(t)

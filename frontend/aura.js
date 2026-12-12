@@ -305,7 +305,9 @@
     items.forEach((ev) => {
       const when = new Date(ev.start).toLocaleString([], { weekday: 'short', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }).toUpperCase();
       const li = el('li');
-      li.append(el('span', ev.title), el('span', when, 'when'));
+      const label = el('span', ev.title);
+      label.appendChild(privToggle('event', ev));
+      li.append(label, el('span', when, 'when'));
       ul.appendChild(li);
     });
     if (!items.length) ul.appendChild(el('li', 'NOTHING SCHEDULED', 'empty'));
@@ -326,6 +328,18 @@
     if (!rows.length) ul.appendChild(el('li', 'NOTHING TRANSMITTED', 'empty'));
   }
   $('auditBtn').onclick = loadAudit;
+
+  // A small toggle that marks an item private: its text is then never shown to Claude.
+  function privToggle(kind, item) {
+    const b = el('button', item.private ? 'PRIVATE' : 'PRIV', 'tag ' + (item.private ? 'private' : 'off'));
+    b.type = 'button';
+    b.title = item.private ? 'Private: never shown to Claude. Click to clear.' : 'Click to mark private (hide from Claude)';
+    b.onclick = async () => {
+      await api(`/private/${kind}/${item.id}`, { method: 'POST', body: JSON.stringify({ private: !item.private }) });
+      refreshAll();
+    };
+    return b;
+  }
 
   // ------------------------------------------------------------ calendar import
   $('icsImport').onclick = () => $('icsFile').click();
@@ -380,6 +394,7 @@
       done.title = 'Mark done';
       done.onclick = async () => { await api(`/tasks/${t.id}/complete`, { method: 'POST' }); loadTasks(); };
       const label = el('span', t.title);
+      label.appendChild(privToggle('task', t));
       li.append(done, label);
       if (t.due) li.appendChild(el('span', new Date(t.due).toLocaleString([], { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false }).toUpperCase(), 'when'));
       ul.appendChild(li);
@@ -404,6 +419,7 @@
       const li = el('li');
       const left = el('span', `${j.role} · ${j.company}`);
       left.appendChild(el('span', `${j.fit_score}%`, 'fit ' + (j.fit_score >= 60 ? '' : j.fit_score >= 30 ? 'mid' : 'low')));
+      left.appendChild(privToggle('job', j));
       li.append(left, el('span', j.status, 'st'));
       ul.appendChild(li);
     });

@@ -10,7 +10,7 @@ from sqlmodel import Session, select
 
 from .core import audit, killswitch
 from .db import get_db, get_session
-from .models import Draft, Notification
+from .models import Draft, Event, Job, Notification, Task
 from .services import ics as ics_svc
 from .services import scheduler
 from .services import agent, calendar as calendar_svc, jobs as jobs_svc, memory as memory_svc, style as style_svc, tasks as tasks_svc, tools
@@ -152,6 +152,31 @@ def draft_send(draft_id: int, db: Session = Depends(get_db)):
     if "error" in out:
         raise HTTPException(423, out["error"])
     return out
+
+
+# ---- private flag ----
+
+class PrivateIn(BaseModel):
+    private: bool
+
+
+PRIVATE_KINDS = {"event": Event, "task": Task, "job": Job, "draft": Draft}
+
+
+@router.post("/private/{kind}/{item_id}")
+def set_private(kind: str, item_id: int, body: PrivateIn, db: Session = Depends(get_db)):
+    """Mark an item private (its text is then never shown to Claude) or clear the mark."""
+    model = PRIVATE_KINDS.get(kind)
+    if not model:
+        raise HTTPException(404, "unknown kind")
+    item = db.get(model, item_id)
+    if not item:
+        raise HTTPException(404, "not found")
+    item.private = body.private
+    db.add(item)
+    db.commit()
+    audit.log("private_flag", kind=kind, item_id=item_id, private=body.private)
+    return {"kind": kind, "id": item_id, "private": item.private}
 
 
 # ---- calendar import / export (.ics) ----

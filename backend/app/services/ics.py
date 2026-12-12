@@ -19,6 +19,7 @@ from typing import Dict, Iterator, List, Optional, Tuple
 
 from sqlmodel import Session, select
 
+from ..core.profile import looks_private
 from ..models import Event
 
 HORIZON_DAYS = 120
@@ -212,7 +213,7 @@ def import_text(db: Session, raw: str, now: Optional[datetime] = None) -> Dict[s
             if exists:
                 dupes += 1
                 continue
-            db.add(Event(title=o.title, start=o.start, end=o.end, notes=o.notes))
+            db.add(Event(title=o.title, start=o.start, end=o.end, notes=o.notes, private=looks_private(o.title, o.notes)))
             added += 1
     db.commit()
     return {"added": added, "duplicates": dupes, "unsupported": unsupported, "unreadable": unreadable}

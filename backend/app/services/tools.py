@@ -14,7 +14,7 @@ from typing import Any, Callable, Dict
 from sqlmodel import Session, select
 
 from ..core import audit, killswitch, privacy
-from ..core.profile import load_profile, private_topics
+from ..core.profile import load_profile, looks_private, private_topics
 from ..models import Approval, Draft
 from . import memory as memory_svc
 from . import jobs as jobs_svc
@@ -31,7 +31,8 @@ def _dt(value: str) -> datetime:
 
 
 def _fmt(e) -> Dict[str, Any]:
-    return {"id": e.id, "title": e.title, "start": e.start.isoformat(), "end": e.end.isoformat(), "notes": e.notes}
+    return {"id": e.id, "title": e.title, "start": e.start.isoformat(), "end": e.end.isoformat(), "notes": e.notes,
+            "private": e.private}
 
 
 # ---------- tool implementations: (db, args, cloud) -> dict ----------
@@ -83,7 +84,7 @@ def t_draft_message(db, a, cloud):
     if not body:
         raise ValueError("empty body")
     d = Draft(kind=a.get("kind", "email"), recipient=a.get("recipient", ""), subject=a.get("subject", ""),
-              body=body, original_body=body)
+              body=body, original_body=body, private=looks_private(body, a.get("subject", "")))
     db.add(d)
     db.commit()
     db.refresh(d)
@@ -102,12 +103,12 @@ def t_send_draft(db, a, cloud):
 
 
 def _task(t) -> Dict[str, Any]:
-    return {"id": t.id, "title": t.title, "due": t.due.isoformat() if t.due else None, "done": t.done}
+    return {"id": t.id, "title": t.title, "due": t.due.isoformat() if t.due else None, "done": t.done, "private": t.private}
 
 
 def _job(j) -> Dict[str, Any]:
     return {"id": j.id, "company": j.company, "role": j.role, "location": j.location, "status": j.status,
-            "fit_score": j.fit_score, "url": j.url, "notes": j.notes}
+            "fit_score": j.fit_score, "url": j.url, "notes": j.notes, "private": j.private}
 
 
 def t_add_task(db, a, cloud):
@@ -154,7 +155,7 @@ def sanitize_for_cloud(obj: Any, topics) -> Any:
         # Privacy is per item: if the title says "health check", its notes are private too,
         # even when the notes alone would not trip the router.
         texts = [v for k, v in obj.items() if k in TEXT_KEYS and isinstance(v, str)]
-        item_is_private = any(privacy.decide(t, topics).route == "local" for t in texts)
+        item_is_private = obj.get("private") is True or any(privacy.decide(t, topics).route == "local" for t in texts)
         return {k: (_screen(v, topics, item_is_private) if k in TEXT_KEYS and isinstance(v, str) else sanitize_for_cloud(v, topics))
                 for k, v in obj.items()}
     if isinstance(obj, list):

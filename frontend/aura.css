@@ -64,7 +64,10 @@ body{margin:0;color:var(--text);background:var(--bg);font:14px/1.5 var(--sans);o
 .list .when{font:12px var(--mono);color:var(--cyan);white-space:nowrap}
 .list .tx{font:12px var(--mono);color:var(--dim)}
 .empty{color:var(--dim);font:12px var(--mono);letter-spacing:.08em}
-.tag{font:10px var(--mono);letter-spacing:.1em;margin-left:8px;padding:1px 6px;border:1px solid var(--red);color:var(--red)}
+.tag{font:10px var(--mono);letter-spacing:.1em;margin-left:8px;padding:1px 6px;border:1px solid var(--red);color:var(--red);background:none}
+button.tag{cursor:pointer;font-weight:400}
+.tag.off{color:var(--dim);border-color:var(--line);opacity:.35}
+.list li:hover .tag.off{opacity:1}
 .x{background:none;border:0;color:var(--dim);cursor:pointer;padding:0 4px;font-size:14px}
 .x:hover{color:var(--red)}
 .badge{font:700 11px var(--mono);padding:1px 8px;border:1px solid var(--line);color:var(--dim)}
