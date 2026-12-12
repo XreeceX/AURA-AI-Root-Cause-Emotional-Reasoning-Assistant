@@ -30,6 +30,12 @@ class Settings(BaseSettings):
     local_model: str = "qwen3:8b"
     embed_model: str = "nomic-embed-text"  # local embeddings for semantic memory search
 
+    # Semantic privacy check (a local model reads each message before it can go to Claude)
+    privacy_semantic: bool = True
+    privacy_model: str = ""  # empty = use local_model
+    # strict: if the check cannot run (local model offline) the message is treated as private.
+    privacy_strict: bool = True
+
     # Spend caps for Claude (USD). Local-model use is free and not counted.
     daily_budget_usd: float = 3.0
     monthly_budget_usd: float = 30.0

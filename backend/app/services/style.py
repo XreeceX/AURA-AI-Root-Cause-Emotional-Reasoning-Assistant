@@ -15,7 +15,7 @@ from typing import Any, Dict, List
 from sqlalchemy import text
 from sqlmodel import Session, select
 
-from ..core import llm, privacy
+from ..core import gate, llm, privacy
 from ..core.profile import load_profile, private_topics
 from ..models import StyleSample
 from ..settings import settings
@@ -33,7 +33,7 @@ def add_sample(db: Session, body: str, audience: str = "general", source: str = 
         return None
     if db.exec(select(StyleSample).where(StyleSample.text == body)).first():
         return None  # duplicate
-    sensitive = privacy.decide(body, private_topics(load_profile())).route == "local"
+    sensitive = gate.classify(body, private_topics(load_profile())).route == "local"
     s = StyleSample(text=body, audience=audience, source=source, sensitivity="private" if sensitive else "normal")
     db.add(s)
     db.commit()

@@ -20,7 +20,7 @@ import urllib.error
 import urllib.request
 from typing import Any, Callable, Dict, List, Optional
 
-from ..core import audit, killswitch, privacy
+from ..core import audit, gate, killswitch, privacy
 from ..core.profile import load_profile, private_topics
 from ..settings import settings
 
@@ -101,7 +101,7 @@ def push_notification(n) -> None:
         text = "Your morning brief is ready in the dashboard."
     else:
         body = n.body or ""
-        private = privacy.decide(body, private_topics(load_profile())).route == "local" if body else False
+        private = gate.classify(body, private_topics(load_profile())).route == "local" if body else False
         text = f"{n.title}" + (f": {privacy.redact(body)[0]}" if body and not private else "")
     _run_async(lambda: _safely(lambda: _send(settings.telegram_chat_id, text)))
 

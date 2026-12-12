@@ -9,7 +9,7 @@ from typing import List, Optional
 from sqlalchemy import text
 from sqlmodel import Session, select
 
-from ..core import privacy
+from ..core import gate
 from ..core.profile import load_profile, private_topics
 from ..models import Memory, MemoryEmbedding
 from . import embeddings
@@ -19,7 +19,7 @@ def remember(db: Session, content: str, kind: str = "fact", source: str = "chat"
     content = content.strip()
     if not content:
         raise ValueError("nothing to remember")
-    sensitive = privacy.decide(content, private_topics(load_profile())).route == "local"
+    sensitive = gate.classify(content, private_topics(load_profile())).route == "local"
     m = Memory(text=content, kind=kind, source=source, sensitivity="private" if sensitive else "normal")
     db.add(m)
     db.commit()

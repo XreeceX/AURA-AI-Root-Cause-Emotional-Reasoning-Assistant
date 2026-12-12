@@ -89,6 +89,8 @@ Rules: services never import `api`; `core` never imports `services`; the LLM cal
 
 **ADR-27 The phone channel is thin by construction.** Telegram servers see its traffic, so: one allowed chat id; no free text reaches the assistant; messages carry no private detail; only `PHONE_APPROVE_TOOLS` (default `forget`, `delete_event`) can be approved from the phone, never outward actions like sending mail; `/pause` works from the phone, resuming does not. Without a token and chat id nothing runs.
 
+**ADR-28 The privacy gate has two layers, because keywords alone do not work.** `evals/privacy_eval.py` measured the keyword router on labelled phrases: after I tuned its vocabulary it kept 98% of those phrases local, but on a held-out set written afterwards (phrasings like "I get dizzy whenever I stand up") it kept **7%**. The fix is `core/gate.py`: the keyword router runs first, then the local model (`core/semantic_privacy.py`, structured JSON output, temperature 0, no thinking, cached, about 0.5 s) reads whatever it cleared and may only move it to the local route. Measured end to end: 66/66 and 39/39 on the tuned sets; **93% recall (39/42) with 0 false positives on the held-out set**, which is the realistic figure (the three misses were added to the vocabulary afterwards, so that set is now partly contaminated). Default is *strict*: if the check cannot run, the message is treated as private, which means an error instead of a leak when Ollama is off (`AURA_PRIVACY_STRICT=false` relaxes it to keywords only). The gate is used everywhere text can leave: chat, stored memories and items, writing samples, web search words, phone reminders.
+
 ## 5. Threat model (Phase 1)
 | Threat | Mitigation | Residual risk |
 |---|---|---|
@@ -109,7 +111,9 @@ Rules: services never import `api`; `core` never imports `services`; the LLM cal
 | Web search poisoning / prompt injection from job or place results | Short factual fields only, descriptions dropped, results treated as data, tier gate unchanged | A hostile title can still be read by the model |
 | Searches revealing something private | Private queries refused; lookups off by default; every request audited | Search words reach OpenStreetMap/Remotive/Arbeitnow when enabled |
 | Voice: recording stored or sent | Decoded in memory, transcribed locally, nothing written (tested) | Browser may keep the microphone permission you grant |
-| Keyword filter evaded by disguise (fullwidth, zero-width, extra spaces) | Normalisation before matching, tested with evasion cases | Paraphrase or a language other than English can still slip past; use PRIV / LOCAL ONLY for certainty |
+| Keyword filter evaded by disguise (fullwidth, zero-width, extra spaces) | Normalisation before matching, tested with evasion cases | |
+| Private message phrased without any keyword | Local-model semantic check (ADR-28), measured at 93% on unseen phrasings with no false positives; strict mode on failure | About 1 in 14 unusual private phrasings may still go to Claude; other languages are untested. Use PRIV / LOCAL ONLY for certainty |
+| An adversarial message tells the local checker to answer "not sensitive" | The checker only decides routing and returns constrained JSON; keyword and secret layers run first and are not model-based | A cleverly crafted message could fool the small model |
 
 ## 6. Testing strategy
 Unit tests on services; the agent loop with a scripted fake Claude (asserts what the model is sent); HTTP tests for the security guards and the approval flow. Run: `cd backend && ../.venv/Scripts/python -m pytest -q tests`.

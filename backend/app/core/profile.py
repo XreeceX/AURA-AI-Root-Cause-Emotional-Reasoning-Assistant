@@ -41,10 +41,10 @@ def cloud_view(profile: Dict[str, Any]) -> Dict[str, Any]:
 
 def looks_private(*texts: str) -> bool:
     """True if any text trips the privacy router (used to flag new items private automatically)."""
-    from .privacy import decide
+    from .gate import classify
 
     topics = private_topics(load_profile())
-    return any(decide(t, topics).route == "local" for t in texts if t)
+    return any(classify(t, topics).route == "local" for t in texts if t)
 
 
 def private_topics(profile: Dict[str, Any]):

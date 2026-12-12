@@ -16,7 +16,7 @@ import yaml
 
 from ..settings import settings
 from . import audit
-from .privacy import decide
+from .gate import classify
 from .profile import cloud_view, load_profile, private_topics
 
 SYSTEM_PROMPT = (
@@ -167,7 +167,7 @@ def call_local(request: Dict[str, Any]) -> str:
 
 def ask(text: str, dry_run: bool = False, force_local: bool = False, profile: Dict[str, Any] = None) -> Answer:
     profile = load_profile() if profile is None else profile
-    decision = decide(text, private_topics(profile))
+    decision = classify(text, private_topics(profile))
     if force_local and decision.route == "claude":
         decision.route, decision.text = "local", text
         decision.reasons = ["forced local"]

@@ -17,7 +17,7 @@ import urllib.parse
 import urllib.request
 from typing import Any, Dict, List, Optional, Tuple
 
-from ..core import audit, privacy
+from ..core import audit, gate
 from ..core.profile import load_profile, private_topics
 from ..settings import settings
 
@@ -45,7 +45,7 @@ def _ensure(query: str) -> None:
                            "That sends only your search words (never your data) to openstreetmap.org, remotive.com and arbeitnow.com.")
     if not query.strip():
         raise LookupError_("empty search")
-    d = privacy.decide(query, private_topics(load_profile()))
+    d = gate.classify(query, private_topics(load_profile()))  # search words go to a third party: full check
     if d.route == "local":
         raise LookupError_("That search looks private, so it was not sent to any website.")
 

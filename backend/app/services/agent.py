@@ -15,8 +15,7 @@ from typing import Any, Callable, Dict, List, Optional
 
 from sqlmodel import Session, select
 
-from ..core import audit, killswitch, llm
-from ..core.privacy import decide
+from ..core import audit, gate, killswitch, llm
 from ..core.profile import load_profile, private_topics
 from ..models import ChatMessage
 from . import memory as memory_svc
@@ -144,7 +143,7 @@ def chat(db: Session, text: str, session_id: str, claude_create: Optional[Callab
     emit = on_event or _noop
     killswitch.ensure_running()
     profile = load_profile()
-    decision = decide(text, private_topics(profile))
+    decision = gate.classify(text, private_topics(profile))
     route = "local" if (force_local or decision.route == "local") else "claude"
     cloud = route == "claude"
     emit("route", route=route)

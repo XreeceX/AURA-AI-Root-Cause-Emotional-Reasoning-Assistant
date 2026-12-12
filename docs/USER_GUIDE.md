@@ -61,7 +61,8 @@ What you get: an alert when something needs approval (with Approve / Reject butt
 ## How your privacy is protected (plain version)
 
 - Everything you store is in `X:\AURA-data` on your computer. The code lives in the public GitHub repo; your data never does.
-- Before any message goes to Claude, AURA checks it. If it mentions health, money, passwords, passports, legal matters, or anything on your own list, or contains a card number, key or password, **it never leaves your computer**; a local model answers it instead.
+- Before any message goes to Claude, AURA checks it twice. First a fast keyword check (health, money, passwords, passports, legal matters, anything on your own list, card numbers, keys). Then your **local model reads it for meaning**, so "I get dizzy whenever I stand up" is caught even though it contains no keyword. If either check says private, **it never leaves your computer**; the local model answers instead. In testing on phrasings it had never seen, this caught 93% of private messages with no ordinary request wrongly held back.
+- This needs Ollama running. If it is not, AURA assumes the worst and will not send anything to Claude until it is back ("strict mode"; relax it with `AURA_PRIVACY_STRICT=false` if you prefer keywords only).
 - Emails, phone numbers and ID numbers are replaced with placeholders in what Claude does see.
 - What Claude reads back from your calendar, tasks, jobs and memory is checked the same way. An item that is private is hidden whole.
 - The audit log (`X:\AURA-data\logs\audit.jsonl`) records exactly what was sent. The Transmissions panel shows the latest.

@@ -11,6 +11,8 @@ def isolated_data(tmp_path, monkeypatch):
     """Every test gets its own data folder, database and profile."""
     monkeypatch.setattr(settings, "data_dir", tmp_path)
     monkeypatch.setattr(settings, "scheduler_enabled", False)  # tests call tick() directly
+    # The local-model privacy check is off in tests (no Ollama needed); test_semantic_privacy.py turns it on with a fake.
+    monkeypatch.setattr(settings, "privacy_semantic", False)
     monkeypatch.setattr(settings, "brief_use_model", False)  # never hit the real local model
     # Embeddings are off by default in tests (as if the model were not installed);
     # test_semantic.py swaps in a fake embedder.

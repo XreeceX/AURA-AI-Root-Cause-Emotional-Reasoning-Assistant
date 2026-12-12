@@ -49,8 +49,8 @@ def test_job_lifecycle(db):
 
 
 def test_tools_for_tasks_and_jobs(db):
-    out = tools.execute(db, "add_task", {"title": "Call dentist", "due": "2026-12-20T09:00:00"})
-    assert out["created"]["title"] == "Call dentist"
+    out = tools.execute(db, "add_task", {"title": "Call the plumber", "due": "2026-12-20T09:00:00"})
+    assert out["created"]["title"] == "Call the plumber"
     assert tools.execute(db, "list_tasks", {})["tasks"][0]["due"].startswith("2026-12-20")
     assert tools.execute(db, "complete_task", {"task_id": out["created"]["id"]})["completed"]["done"] is True
     assert "error" in tools.execute(db, "complete_task", {"task_id": 999})

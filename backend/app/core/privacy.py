@@ -15,17 +15,35 @@ from dataclasses import dataclass, field
 from typing import Iterable, List
 
 # Always applied (unless the profile sets `privacy.disable_baseline: true`).
+# Grown from `evals/privacy_eval.py`: the first version only matched the exact words I thought of
+# and kept 26% of natural private phrasings local. Words that are mostly harmless on their own
+# ("scan", "operation", "rent", "will") are left out on purpose; the semantic check covers those.
 BASELINE_TOPICS = (
-    "health", "medical", "medication", "prescription", "diagnosis", "therapy", "therapist", "psychiatrist",
-    "pregnancy", "bank", "bank account", "credit card", "debit card", "mortgage", "debt", "payslip", "tax return",
-    "password", "passcode", "passport", "visa", "immigration", "lawyer", "solicitor", "divorce",
+    # health
+    "health", "medical", "medication", "medicine", "prescription", "diagnosis", "diagnosed", "therapy", "therapist", "psychiatrist",
+    "counsellor", "counselling", "counselor", "pregnancy", "pregnant", "doctor", "gp", "nhs", "hospital", "clinic", "nurse", "surgeon",
+    "surgery", "dentist", "physiotherapy", "chemotherapy", "chemo", "blood test", "blood pressure", "test results", "sick note",
+    "symptom", "symptoms", "illness", "disease", "cancer", "diabetes", "diabetic", "asthma", "migraine", "hiv", "mri", "cholesterol",
+    "rash", "fever", "inhaler", "antidepressant", "antidepressants", "anxiety", "depressed", "depression", "panic attack",
+    "panic attacks", "mental health", "in pain", "std", "sti",
+    # money
+    "bank", "bank account", "account balance", "sort code", "overdraft", "credit card", "debit card", "credit score", "mortgage",
+    "debt", "loan", "remortgage", "remortgaging", "payslip", "salary", "pension", "savings", "investments", "tax return", "tax bill", "insurance claim", "i owe",
+    "net worth", "bankruptcy",
+    # identity
+    "passport", "visa", "immigration", "national insurance", "driving licence", "driving license", "driver's license", "date of birth",
+    "dob", "home address", "social security", "ssn", "id card", "birth certificate",
+    # legal
+    "lawyer", "solicitor", "attorney", "barrister", "speeding ticket", "speeding fine", "divorce", "court", "custody", "sued", "lawsuit", "legal action", "tribunal", "my will", "last will",
+    # credentials
+    "password", "passcode", "passphrase", "2fa", "recovery phrase", "seed phrase", "verification code", "one-time code", "otp", "cvv",
 )
 
 # Values that are never sent anywhere, even redacted: the request stays local.
 SECRET_PATTERNS = {
     "card_number": re.compile(r"\b(?:\d[ -]?){13,19}\b"),
     "password": re.compile(r"(?i)\b(?:password|passcode|passphrase|pin|secret|token)\s*(?:[:=]|\bis\b)\s*\S+"),
-    "iban": re.compile(r"\b[A-Z]{2}\d{2}(?:[ ]?[A-Z0-9]{4}){3,7}\b"),
+    "iban": re.compile(r"\b[A-Z]{2}\d{2}(?:[ ]?[A-Z0-9]{4}){3,7}(?:[ ]?[A-Z0-9]{1,4})?\b"),
     "aws_key": re.compile(r"\b(?:AKIA|ASIA)[A-Z0-9]{16}\b"),
     "api_key": re.compile(r"\b(?:sk|pk|rk)[-_][A-Za-z0-9_\-]{16,}\b|\bgh[pousr]_[A-Za-z0-9]{30,}\b|\bxox[abp]-[A-Za-z0-9-]{10,}\b"),
     "jwt": re.compile(r"\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b"),
