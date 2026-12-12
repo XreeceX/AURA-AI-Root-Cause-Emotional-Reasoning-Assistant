@@ -24,11 +24,11 @@
   // ------------------------------------------------------------ orb
   const orb = (() => {
     const c = $('orb'), ctx = c.getContext('2d');
-    const COOL = [53, 224, 255], WARM = [255, 179, 71];
-    const LEVEL = { idle: 0.3, thinking: 1, speaking: 0.65 };
-    let energy = 0.3, target = 0.3, warm = 0, warmTarget = 0, t = 0;
+    const COLORS = { idle: [53, 224, 255], speaking: [53, 224, 255], thinking: [255, 179, 71], paused: [255, 93, 108] };
+    const LEVEL = { idle: 0.3, thinking: 1, speaking: 0.65, paused: 0.05 };
+    let energy = 0.3, target = 0.3, t = 0;
+    let cur = COLORS.idle.slice(), curTarget = COLORS.idle;
 
-    const mix = (a, b, k) => a.map((v, i) => Math.round(v + (b[i] - v) * k));
     const rgba = (col, a) => `rgba(${col[0]},${col[1]},${col[2]},${a})`;
 
     function ring(cx, cy, r, width, dash, rot, col, alpha) {
@@ -46,7 +46,7 @@
 
     function draw() {
       const w = c.width, cx = w / 2, cy = w / 2;
-      const col = mix(COOL, WARM, warm);
+      const col = cur.map(Math.round);
       ctx.clearRect(0, 0, w, w);
 
       // soft glow
@@ -100,20 +100,26 @@
     function frame() {
       t += 0.016;
       energy += (target - energy) * 0.06;
-      warm += (warmTarget - warm) * 0.06;
+      cur = cur.map((v, i) => v + (curTarget[i] - v) * 0.06);
       draw();
       requestAnimationFrame(frame);
     }
 
-    const label = { idle: 'STANDING BY', thinking: 'PROCESSING', speaking: 'RESPONDING' };
+    const label = { idle: 'STANDING BY', thinking: 'PROCESSING', speaking: 'RESPONDING', paused: 'PAUSED' };
+    let state = 'idle', paused = false;
     const api = {
-      set(state) {
-        target = LEVEL[state];
-        warmTarget = state === 'thinking' ? 1 : 0;
-        $('stateLabel').textContent = label[state];
-        $('stateLabel').classList.toggle('thinking', state === 'thinking');
-        if (reduce) { energy = target; warm = warmTarget; draw(); }
+      // The kill switch overrides every other state until it is released.
+      set(next) {
+        state = next;
+        const shown = paused ? 'paused' : state;
+        target = LEVEL[shown];
+        curTarget = COLORS[shown];
+        $('stateLabel').textContent = label[shown];
+        $('stateLabel').classList.toggle('thinking', shown === 'thinking');
+        $('stateLabel').classList.toggle('paused', shown === 'paused');
+        if (reduce) { energy = target; cur = curTarget.slice(); draw(); }
       },
+      setPaused(value) { paused = value; api.set(state); },
     };
     if (reduce) draw(); else requestAnimationFrame(frame);
     return api;
@@ -288,7 +294,74 @@
   }
   $('auditBtn').onclick = loadAudit;
 
+  // ------------------------------------------------------------ spend + kill switch
+  async function loadUsage() {
+    const u = await api('/usage');
+    const chip = $('spend');
+    chip.textContent = `SPEND $${u.today.toFixed(2)} / $${u.daily_cap.toFixed(2)}`;
+    chip.title = `Today. This month: $${u.month.toFixed(2)} of $${u.monthly_cap.toFixed(2)}`;
+    chip.classList.toggle('warn', u.today >= u.daily_cap * 0.8 && u.today < u.daily_cap);
+    chip.classList.toggle('over', u.today >= u.daily_cap || u.month >= u.monthly_cap);
+    document.body.classList.toggle('paused', u.paused);
+    $('kill').textContent = u.paused ? 'RESUME' : 'KILL SWITCH';
+    orb.setPaused(u.paused);
+  }
+  $('kill').onclick = async () => {
+    const paused = !document.body.classList.contains('paused');
+    await api('/pause', { method: 'POST', body: JSON.stringify({ paused }) });
+    loadUsage();
+  };
+
+  // ------------------------------------------------------------ drafts
+  async function loadDrafts() {
+    const list = await api('/drafts');
+    const box = $('drafts');
+    box.replaceChildren();
+    $('drCount').textContent = list.length;
+    if (!list.length) { box.className = 'empty'; box.textContent = 'NO DRAFTS'; return; }
+    box.className = '';
+    list.forEach((d) => {
+      const card = el('div', undefined, 'draft');
+      const to = el('div', `${d.kind.toUpperCase()} → ${d.recipient || '(no recipient)'}`, 'to');
+      if (d.body !== d.original_body) to.appendChild(el('span', 'EDITED', 'edited'));
+      card.appendChild(to);
+      if (d.subject) card.appendChild(el('div', d.subject, 'subj'));
+      const body = el('div', d.body, 'body');
+      card.appendChild(body);
+      const row = el('div', undefined, 'row');
+      const edit = el('button', 'EDIT');
+      const send = el('button', 'SEND…');
+      const del = el('button', 'DISCARD', 'danger');
+      send.title = 'Queues the send for your approval';
+      edit.onclick = () => {
+        const ta = el('textarea');
+        ta.value = d.body;
+        body.replaceWith(ta);
+        row.replaceChildren();
+        const save = el('button', 'SAVE');
+        const cancel = el('button', 'CANCEL');
+        save.onclick = async () => {
+          try { await api('/drafts/' + d.id, { method: 'PUT', body: JSON.stringify({ body: ta.value }) }); } catch (e) { alert(e.message); }
+          loadDrafts();
+        };
+        cancel.onclick = loadDrafts;
+        row.append(save, cancel);
+        ta.focus();
+      };
+      send.onclick = async () => {
+        try { await api(`/drafts/${d.id}/send`, { method: 'POST' }); } catch (e) { alert(e.message); }
+        refreshAll();
+      };
+      del.onclick = async () => { await api(`/drafts/${d.id}/discard`, { method: 'POST' }); loadDrafts(); };
+      row.append(edit, send, del);
+      card.appendChild(row);
+      box.appendChild(card);
+    });
+  }
+
   function refreshAll() {
+    loadUsage().catch(() => {});
+    loadDrafts().catch(() => {});
     loadApprovals().catch(() => {});
     loadMemory().catch(() => {});
     loadEvents().catch(() => {});

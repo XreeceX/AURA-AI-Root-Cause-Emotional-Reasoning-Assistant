@@ -110,6 +110,30 @@ button:disabled{opacity:.4;cursor:default}
 .secure input:checked{background:var(--green);border-color:var(--green);box-shadow:0 0 10px var(--green)}
 .secure:has(input:checked){color:var(--green)}
 
+/* spend + kill switch */
+.ctl{display:flex;align-items:center;gap:14px}
+.chip{font:12px var(--mono);letter-spacing:.1em;color:var(--dim);padding:3px 10px;border:1px solid var(--line)}
+.chip.warn{color:var(--amber);border-color:var(--amber)}
+.chip.over{color:var(--red);border-color:var(--red)}
+.kill{background:transparent;color:var(--red);border:1px solid var(--red);padding:5px 12px;font:700 11px var(--mono);letter-spacing:.18em;cursor:pointer}
+.kill:hover{background:var(--red);color:#1a0004;box-shadow:0 0 16px rgba(255,93,108,.6)}
+body.paused .kill{background:var(--red);color:#1a0004;animation:blink 1s ease-in-out infinite}
+body.paused .bg{filter:hue-rotate(150deg) saturate(1.4)}
+.state.paused{color:var(--red);text-shadow:0 0 10px rgba(255,93,108,.8)}
+
+/* drafts */
+.draft{border:1px solid var(--line);padding:10px 12px;margin-bottom:8px;font-size:13px}
+.draft .to{font:11px var(--mono);color:var(--cyan);letter-spacing:.08em}
+.draft .subj{font-weight:600;margin:2px 0 4px}
+.draft .body{white-space:pre-wrap;max-height:120px;overflow:auto;color:#b9d6df}
+.draft textarea{width:100%;min-height:110px;background:rgba(2,10,16,.9);border:1px solid var(--cyan);color:var(--text);font:13px var(--sans);padding:8px;resize:vertical;outline:none}
+.draft .row{display:flex;gap:6px;margin-top:8px}
+.draft .row button{flex:1;padding:5px 0;background:transparent;color:var(--cyan);border:1px solid var(--cyan-d);font-size:11px}
+.draft .row button:hover{background:var(--cyan);color:#001018}
+.draft .row .danger{color:var(--red);border-color:var(--red)}
+.draft .row .danger:hover{background:var(--red);color:#1a0004}
+.draft .edited{font:10px var(--mono);color:var(--amber);letter-spacing:.1em;margin-left:8px}
+
 @keyframes blink{50%{opacity:.35}}
 ::-webkit-scrollbar{width:6px} ::-webkit-scrollbar-thumb{background:var(--line)}
 

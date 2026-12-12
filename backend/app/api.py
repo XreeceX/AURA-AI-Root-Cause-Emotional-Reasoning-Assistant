@@ -5,10 +5,13 @@ from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
-from sqlmodel import Session
+from sqlmodel import Session, select
 
+from .core import audit, killswitch
 from .db import get_db
-from .services import agent, calendar as calendar_svc, memory as memory_svc, tools
+from .models import Draft
+from .services import agent, calendar as calendar_svc, memory as memory_svc, style as style_svc, tools
+from .services import usage as usage_svc
 from .settings import settings
 
 router = APIRouter(prefix="/api")
@@ -29,9 +32,86 @@ class MemoryIn(BaseModel):
 def chat(body: ChatIn, db: Session = Depends(get_db)):
     try:
         out = agent.chat(db, body.message, body.session_id or uuid.uuid4().hex, force_local=body.local_only)
+    except killswitch.Paused as e:
+        raise HTTPException(423, str(e))
+    except usage_svc.BudgetExceeded as e:
+        raise HTTPException(429, str(e))
     except RuntimeError as e:
         raise HTTPException(502, str(e))
     return out
+
+
+# ---- spend and kill switch ----
+
+class PauseIn(BaseModel):
+    paused: bool
+
+
+@router.get("/usage")
+def usage(db: Session = Depends(get_db)):
+    return {**usage_svc.summary(db), "paused": killswitch.is_paused()}
+
+
+@router.post("/pause")
+def pause(body: PauseIn):
+    killswitch.set_paused(body.paused)
+    audit.log("kill_switch", paused=body.paused)
+    return {"paused": killswitch.is_paused()}
+
+
+# ---- drafts ----
+
+class DraftEdit(BaseModel):
+    body: str = Field(min_length=1, max_length=20000)
+    subject: Optional[str] = None
+
+
+@router.get("/drafts")
+def drafts(db: Session = Depends(get_db)):
+    return list(db.exec(select(Draft).where(Draft.status == "draft").order_by(Draft.id.desc())).all())
+
+
+def _draft(db: Session, draft_id: int) -> Draft:
+    d = db.get(Draft, draft_id)
+    if not d or d.status != "draft":
+        raise HTTPException(404, "draft not found")
+    return d
+
+
+@router.put("/drafts/{draft_id}")
+def draft_edit(draft_id: int, body: DraftEdit, db: Session = Depends(get_db)):
+    d = _draft(db, draft_id)
+    d.body = body.body
+    if body.subject is not None:
+        d.subject = body.subject
+    db.add(d)
+    db.commit()
+    db.refresh(d)
+    return d
+
+
+@router.post("/drafts/{draft_id}/discard")
+def draft_discard(draft_id: int, db: Session = Depends(get_db)):
+    d = _draft(db, draft_id)
+    d.status = "discarded"
+    db.add(d)
+    db.commit()
+    return {"discarded": True}
+
+
+@router.post("/drafts/{draft_id}/send")
+def draft_send(draft_id: int, db: Session = Depends(get_db)):
+    """Queues the send for your approval; nothing is sent from this call."""
+    _draft(db, draft_id)
+    out = tools.execute(db, "send_draft", {"draft_id": draft_id}, cloud=False)
+    if "error" in out:
+        raise HTTPException(423, out["error"])
+    return out
+
+
+@router.get("/style")
+def style_status(db: Session = Depends(get_db)):
+    return style_svc.counts(db)
 
 
 @router.get("/approvals")

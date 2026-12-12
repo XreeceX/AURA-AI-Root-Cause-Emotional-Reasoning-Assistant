@@ -15,6 +15,11 @@ _FTS_DDL = [
     """CREATE TRIGGER IF NOT EXISTS memory_au AFTER UPDATE ON memory BEGIN
          INSERT INTO memory_fts(memory_fts, rowid, text) VALUES ('delete', old.id, old.text);
          INSERT INTO memory_fts(rowid, text) VALUES (new.id, new.text); END""",
+    "CREATE VIRTUAL TABLE IF NOT EXISTS style_fts USING fts5(text, content='stylesample', content_rowid='id')",
+    """CREATE TRIGGER IF NOT EXISTS style_ai AFTER INSERT ON stylesample BEGIN
+         INSERT INTO style_fts(rowid, text) VALUES (new.id, new.text); END""",
+    """CREATE TRIGGER IF NOT EXISTS style_ad AFTER DELETE ON stylesample BEGIN
+         INSERT INTO style_fts(style_fts, rowid, text) VALUES ('delete', old.id, old.text); END""",
 ]
 
 

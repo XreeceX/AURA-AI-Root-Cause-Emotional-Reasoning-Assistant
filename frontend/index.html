@@ -12,6 +12,10 @@
 <header class="bar">
   <div class="brand"><span class="dot"></span>A&nbsp;U&nbsp;R&nbsp;A</div>
   <div class="sys" id="status">LINK CHECK…</div>
+  <div class="ctl">
+    <span id="spend" class="chip" title="Claude spend today / daily cap">SPEND —</span>
+    <button id="kill" class="kill" type="button" title="Pause everything: no model calls, no actions">KILL SWITCH</button>
+  </div>
   <div class="clock"><span id="date"></span><b id="clock"></b></div>
 </header>
 
@@ -48,6 +52,10 @@
     <article class="panel alert" id="apPanel">
       <h2>Approvals <b id="apCount" class="badge">0</b></h2>
       <div id="approvals" class="empty">All clear.</div>
+    </article>
+    <article class="panel">
+      <h2>Drafts <i>not sent</i> <b id="drCount" class="badge">0</b></h2>
+      <div id="drafts" class="empty">NO DRAFTS</div>
     </article>
     <article class="panel grow">
       <h2>Transmissions <i>sent to Claude</i> <button id="auditBtn" class="link" type="button">refresh</button></h2>

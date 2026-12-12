@@ -40,6 +40,38 @@ class Approval(SQLModel, table=True):
     decided_at: Optional[datetime] = None
 
 
+class UsageRecord(SQLModel, table=True):
+    id: Optional[int] = Field(default=None, primary_key=True)
+    ts: datetime = Field(default_factory=_now, index=True)
+    model: str
+    input_tokens: int = 0
+    output_tokens: int = 0
+    cache_read_tokens: int = 0
+    cache_write_tokens: int = 0
+    cost_usd: float = 0.0
+
+
+class StyleSample(SQLModel, table=True):
+    """A message you wrote. Used to learn and imitate your writing style."""
+    id: Optional[int] = Field(default=None, primary_key=True)
+    text: str
+    audience: str = "general"  # general | formal | casual | work | family ...
+    sensitivity: str = "normal"  # private samples never go to a cloud model
+    source: str = "import"
+    created_at: datetime = Field(default_factory=_now)
+
+
+class Draft(SQLModel, table=True):
+    id: Optional[int] = Field(default=None, primary_key=True)
+    kind: str = "email"  # email | message
+    recipient: str = ""
+    subject: str = ""
+    body: str
+    original_body: str = ""  # what AURA wrote; kept so your edits can teach it your style
+    status: str = "draft"  # draft | sent | discarded
+    created_at: datetime = Field(default_factory=_now)
+
+
 class ChatMessage(SQLModel, table=True):
     id: Optional[int] = Field(default=None, primary_key=True)
     session_id: str = Field(index=True)

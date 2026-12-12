@@ -13,10 +13,12 @@ from typing import Any, Callable, Dict
 
 from sqlmodel import Session, select
 
-from ..core import audit
-from ..models import Approval
+from ..core import audit, killswitch
+from ..models import Approval, Draft
 from . import memory as memory_svc
+from . import style as style_svc
 from .calendar import get_calendar
+from .mail import get_mail
 
 READ, REVERSIBLE, CONFIRM = 0, 1, 2
 
@@ -62,6 +64,40 @@ def t_delete_event(db, a, cloud):
     return {"deleted": get_calendar(db).delete_event(int(a["event_id"]))}
 
 
+def t_get_style_examples(db, a, cloud):
+    samples = style_svc.similar(db, a.get("topic", ""), a.get("audience"), limit=5, include_private=not cloud)
+    guide = style_svc.guide_text()
+    if cloud:
+        examples = style_svc.cloud_examples(samples)
+        guide = guide[:3000]
+    else:
+        examples = [{"audience": s.audience, "text": s.text[:style_svc.MAX_EXAMPLE_CHARS]} for s in samples]
+    return {"style_guide": guide or "(no style guide yet)", "examples": examples}
+
+
+def t_draft_message(db, a, cloud):
+    body = a["body"].strip()
+    if not body:
+        raise ValueError("empty body")
+    d = Draft(kind=a.get("kind", "email"), recipient=a.get("recipient", ""), subject=a.get("subject", ""),
+              body=body, original_body=body)
+    db.add(d)
+    db.commit()
+    db.refresh(d)
+    return {"draft_id": d.id, "note": "Saved as a draft. It has NOT been sent. The user can edit it in the dashboard."}
+
+
+def t_send_draft(db, a, cloud):
+    d = db.get(Draft, int(a["draft_id"]))
+    if not d or d.status != "draft":
+        raise ValueError("draft not found or already handled")
+    result = get_mail(db).send(d)  # raises NotConfigured until an account is connected
+    d.status = "sent"
+    db.add(d)
+    db.commit()
+    return {"sent": True, **result}
+
+
 def _obj(props: Dict[str, Any], required):
     return {"type": "object", "properties": props, "required": required, "additionalProperties": False}
 
@@ -103,6 +139,25 @@ REGISTRY: Dict[str, Dict[str, Any]] = {
 }
 
 
+REGISTRY.update({
+    "get_style_examples": {
+        "tier": READ, "fn": t_get_style_examples,
+        "description": "Get the user's writing style guide and similar past messages they wrote. Call this BEFORE drafting any email or message so it sounds like them.",
+        "schema": _obj({"topic": _S, "audience": _S}, ["topic"]),
+    },
+    "draft_message": {
+        "tier": REVERSIBLE, "fn": t_draft_message,
+        "description": "Save an email or message as a draft for the user to review. Does not send anything.",
+        "schema": _obj({"kind": {"type": "string", "enum": ["email", "message"]}, "recipient": _S, "subject": _S, "body": _S}, ["recipient", "body"]),
+    },
+    "send_draft": {
+        "tier": CONFIRM, "fn": t_send_draft,
+        "description": "Send a saved draft. Requires the user's approval.",
+        "schema": _obj({"draft_id": _I}, ["draft_id"]),
+    },
+})
+
+
 def claude_tool_defs():
     return [{"name": n, "description": t["description"], "input_schema": t["schema"]} for n, t in REGISTRY.items()]
 
@@ -114,6 +169,10 @@ def _summarize(db: Session, name: str, args: Dict[str, Any]) -> str:
     if name == "delete_event":
         e = get_calendar(db).get_event(int(args.get("event_id", 0)))
         return f'Delete event #{args.get("event_id")}: "{e.title if e else "(not found)"}"' + (f" at {e.start:%a %d %b %H:%M}" if e else "")
+    if name == "send_draft":
+        d = db.get(Draft, int(args.get("draft_id", 0)))
+        if d:
+            return f'Send {d.kind} to {d.recipient or "(no recipient)"}: "{d.subject or d.body[:60]}"'
     return f"{name} {args}"
 
 
@@ -122,6 +181,8 @@ def _run(db: Session, name: str, args: Dict[str, Any], cloud: bool) -> Dict[str,
         return REGISTRY[name]["fn"](db, args, cloud)
     except (KeyError, ValueError, TypeError) as e:
         return {"error": f"invalid arguments: {e}"}
+    except RuntimeError as e:  # e.g. no mail account connected
+        return {"error": str(e)}
 
 
 def execute(db: Session, name: str, args: Dict[str, Any], cloud: bool = True) -> Dict[str, Any]:
@@ -129,6 +190,8 @@ def execute(db: Session, name: str, args: Dict[str, Any], cloud: bool = True) ->
     if name not in REGISTRY:
         return {"error": f"unknown tool {name}"}
     tier = REGISTRY[name]["tier"]
+    if tier > READ and killswitch.is_paused():
+        return {"error": "AURA is paused (kill switch). No actions are allowed until it is resumed."}
     if tier == CONFIRM:
         ap = Approval(tool=name, args=args, summary=_summarize(db, name, args))
         db.add(ap)
@@ -152,6 +215,8 @@ def decide(db: Session, approval_id: int, approve: bool) -> Approval:
         raise LookupError("approval not found")
     if ap.status != "pending":
         raise ValueError(f"already {ap.status}")
+    if approve:
+        killswitch.ensure_running()
     ap.decided_at = datetime.now()
     if not approve:
         ap.status = "rejected"

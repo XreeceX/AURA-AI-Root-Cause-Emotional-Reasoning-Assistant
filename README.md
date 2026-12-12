@@ -2,7 +2,7 @@
 
 A personal AI assistant that runs on your own machine. Claude does the planning and writing; a local model handles anything private; your memory and profile stay on your disk.
 
-> Status: **Phase 1**. Chat dashboard with long-term memory, a local calendar, tool use, and an approval queue for anything destructive. Gmail/Google Calendar, voice and proactive briefs come in later phases. Design and decisions: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+> Status: **Phase 1 + part of Phase 2**. Chat dashboard (Jarvis HUD) with long-term memory, a local calendar, tool use, an approval queue, writing-style learning and drafts, a spend cap and a kill switch. Gmail/Google Calendar, voice and proactive briefs come in later phases. Design and decisions: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## How privacy works
 - **Your data lives outside this repo**, in a data folder (default: `AURA-data` next to the repo, e.g. `X:\AURA-data`; change with `AURA_DATA_DIR`). This repo is public, so nothing personal is ever committed.
@@ -23,8 +23,15 @@ python run.py status                        # which brains are ready
 python run.py ask "Plan my Saturday"        # privacy-routed answer
 python run.py ask --dry-run "..."           # show exactly what would be sent; sends nothing
 python run.py ask --local "..."             # force the local model
+python run.py style-import <folder>         # learn your writing from .eml / .mbox / .txt files (txt: separate messages with a --- line)
+python run.py style-guide                   # write your style guide with the local model
+python run.py usage                         # Claude spend today / this month vs caps
 python run.py                               # start the dashboard at http://127.0.0.1:8000
 ```
+
+Spend caps default to $3/day and $30/month (`AURA_DAILY_BUDGET_USD`, `AURA_MONTHLY_BUDGET_USD` in `.env`). The KILL SWITCH button in the dashboard (or an empty file named `PAUSED` in your data folder) stops all model calls and actions until you resume.
+
+Writing: AURA drafts emails and messages in your style (`draft_message`), keeps them in the Drafts panel where you can edit them, and never sends without your approval. Sending needs a connected mail account (not built yet).
 
 In the dashboard: chat, memory (add/delete), next-7-days calendar, the approval queue, and a list of what was last sent to Claude. Try: "Remember that I prefer window seats", "Add dentist tomorrow 3pm for an hour", "Delete the dentist event" (this one waits for your approval).
 

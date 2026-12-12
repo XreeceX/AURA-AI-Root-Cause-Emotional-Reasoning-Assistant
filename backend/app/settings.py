@@ -29,6 +29,10 @@ class Settings(BaseSettings):
     ollama_url: str = "http://127.0.0.1:11434"
     local_model: str = "qwen3:8b"
 
+    # Spend caps for Claude (USD). Local-model use is free and not counted.
+    daily_budget_usd: float = 3.0
+    monthly_budget_usd: float = 30.0
+
     # API server: localhost only
     host: str = "127.0.0.1"
     port: int = 8000
@@ -55,6 +59,18 @@ class Settings(BaseSettings):
     @property
     def profile_path(self) -> Path:
         return self.data_dir / "profile" / "me.yaml"
+
+    @property
+    def paused_path(self) -> Path:
+        return self.data_dir / "PAUSED"
+
+    @property
+    def style_guide_path(self) -> Path:
+        return self.data_dir / "style" / "style_guide.md"
+
+    @property
+    def ingest_dir(self) -> Path:
+        return self.data_dir / "ingest"
 
     @property
     def audit_path(self) -> Path:
