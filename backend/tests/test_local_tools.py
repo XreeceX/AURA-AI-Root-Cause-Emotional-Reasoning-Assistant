@@ -30,7 +30,9 @@ def test_private_request_can_act_locally_and_never_touches_claude(db, monkeypatc
     assert out["route"] == "local" and out["reply"] == "Done, added the task."
     assert [c["tool"] for c in out["tool_calls"]] == ["add_task"]
     assert claude.requests == []
-    assert tools.execute(db, "list_tasks", {})["tasks"][0]["title"] == "Call about my bank loan"
+    assert tools.execute(db, "list_tasks", {}, cloud=False)["tasks"][0]["title"] == "Call about my bank loan"
+    # ...while the same task is withheld if the cloud route ever asks for it
+    assert tools.execute(db, "list_tasks", {}, cloud=True)["tasks"][0]["title"] == tools.WITHHELD
     # the tool result was fed back to the model as a tool message
     assert local.requests[1]["messages"][-1]["role"] == "tool"
 
@@ -58,7 +60,7 @@ def test_local_arguments_may_arrive_as_json_text(db, monkeypatch):
                           {"content": "ok"})
     monkeypatch.setattr(llm, "chat_local", local)
     agent.chat(db, "add task bank errand", "l4", claude_create=ScriptedClaude())
-    assert tools.execute(db, "list_tasks", {})["tasks"][0]["title"] == "bank errand"
+    assert tools.execute(db, "list_tasks", {}, cloud=False)["tasks"][0]["title"] == "bank errand"
 
 
 def test_local_unknown_tool_is_reported_not_run(db, monkeypatch):

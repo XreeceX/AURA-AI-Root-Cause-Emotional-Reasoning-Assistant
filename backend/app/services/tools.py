@@ -13,7 +13,8 @@ from typing import Any, Callable, Dict
 
 from sqlmodel import Session, select
 
-from ..core import audit, killswitch
+from ..core import audit, killswitch, privacy
+from ..core.profile import load_profile, private_topics
 from ..models import Approval, Draft
 from . import memory as memory_svc
 from . import jobs as jobs_svc
@@ -134,6 +135,35 @@ def t_list_jobs(db, a, cloud):
 def t_update_job(db, a, cloud):
     j = jobs_svc.update(db, int(a["job_id"]), a.get("status"), a.get("notes"))
     return {"updated": _job(j)} if j else {"error": "job not found"}
+
+
+# Fields that hold free text written by you or imported from outside. Only these are
+# screened (dates, ids and numbers are left alone: the phone-number pattern would mangle ISO dates).
+TEXT_KEYS = {"title", "text", "notes", "company", "role", "location", "body", "subject", "recipient", "summary", "url"}
+WITHHELD = "[withheld: private]"
+
+
+def sanitize_for_cloud(obj: Any, topics) -> Any:
+    """Apply the privacy router to everything a tool returns before Claude sees it.
+
+    Calendar events, tasks, jobs and drafts have no private flag of their own, so
+    free text that mentions a never-send topic (or a secret value) is withheld, and
+    emails / phone numbers / ids in it are masked.
+    """
+    if isinstance(obj, dict):
+        # Privacy is per item: if the title says "health check", its notes are private too,
+        # even when the notes alone would not trip the router.
+        texts = [v for k, v in obj.items() if k in TEXT_KEYS and isinstance(v, str)]
+        item_is_private = any(privacy.decide(t, topics).route == "local" for t in texts)
+        return {k: (_screen(v, topics, item_is_private) if k in TEXT_KEYS and isinstance(v, str) else sanitize_for_cloud(v, topics))
+                for k, v in obj.items()}
+    if isinstance(obj, list):
+        return [sanitize_for_cloud(v, topics) for v in obj]
+    return obj
+
+
+def _screen(value: str, topics, item_is_private: bool) -> str:
+    return WITHHELD if item_is_private else privacy.decide(value, topics).text
 
 
 def _obj(props: Dict[str, Any], required):
@@ -274,6 +304,8 @@ def execute(db: Session, name: str, args: Dict[str, Any], cloud: bool = True) ->
                 "message": "Queued for the user's approval. Do not retry; tell the user it is waiting."}
     result = _run(db, name, args, cloud)
     audit.log("tool", tool=name, tier=tier, ok="error" not in result, args=args)
+    if cloud:  # what goes back to Claude is screened; local callers see everything
+        result = sanitize_for_cloud(result, private_topics(load_profile()))
     return result
 
 

@@ -63,6 +63,20 @@ Rules: services never import `api`; `core` never imports `services`; the LLM cal
 
 **ADR-14 Drafts are first-class, sending is separate and gated.** `draft_message` (tier 1) only saves. `send_draft` is tier 2 and goes through the approval queue, then through a `MailProvider`. No provider is connected yet, so an approved send fails with a clear message and the draft is kept. Connecting Gmail or Outlook cannot make AURA send on its own.
 
+**ADR-15 Tool results are screened per item before Claude sees them.** Calendar events, tasks, jobs and drafts carry no private flag, so `tools.sanitize_for_cloud` runs the privacy router over each returned item's free-text fields (`TEXT_KEYS`): if any field trips the router the whole item's text is withheld (a "health check" title also hides its notes), otherwise emails, phones and ids are masked. Dates, ids and numbers are left alone. The local route sees everything. A regression test seeds one private item of every kind and asserts no read tool leaks it.
+
+**ADR-16 The private route can act.** The local model (Ollama tool calling) uses the same registry, tiers and approval queue as Claude, with private memory visible because nothing leaves the machine. Verified against `qwen3:8b`. A smaller model is easier to mislead, which is why the tier gate lives in `tools.execute`, not in the prompt.
+
+**ADR-17 Proactive work is an in-process tick with dedupe keys.** `scheduler.tick` is a plain function (tested directly) called by a daemon thread every 30 s: daily brief, task and event reminders, embedding backfill. Every notification has a dedupe key so restarts and double ticks never repeat it; the kill switch stops all of it. The brief is built deterministically; the local model may polish it, but its version is used only if every time, percentage and amount survived, and markdown/emoji are stripped.
+
+**ADR-18 Calendars come in through `.ics`, not credentials.** Google, Outlook and Apple all export `.ics`, so import needs no account or key. The parser is stdlib, expands simple recurrences within bounds (horizon 120 days, 200 occurrences, 100k iterations), is idempotent, size-limited, and treats a hostile rule as "keep the first occurrence". Time zones other than UTC and local are not converted (documented limit).
+
+**ADR-19 Backups are encrypted before they exist on disk.** AES-256-GCM, key from a passphrase via scrypt, header authenticated. SQLite is copied with its backup API. Restore writes only into a new empty folder, rejects traversal, absolute paths and links in the archive, and integrity-checks the database. No passphrase is stored anywhere; passphrases are only read from a hidden prompt.
+
+**ADR-20 Semantic search is optional and calibrated.** Local `nomic-embed-text` vectors are fused with keyword results by reciprocal rank; if the model is missing the system is exactly keyword search, with a cooldown so a missing model costs nothing. The cutoff (floor 0.50, within 0.08 of the best match) was measured on real scores, because no single threshold separated relevant (0.48-0.71) from unrelated (0.43-0.50) text.
+
+**ADR-21 Chat streams progress, not tokens.** The waits are in tool loops, so `/api/chat/stream` sends route / step / tool events and then the full reply. Unexpected failures return a generic message and the detail goes to the audit log, never to the browser.
+
 ## 5. Threat model (Phase 1)
 | Threat | Mitigation | Residual risk |
 |---|---|---|
@@ -74,6 +88,11 @@ Rules: services never import `api`; `core` never imports `services`; the LLM cal
 | Writing samples leaking private details | Private flag, redaction, truncation, local-only guide generation | The guide itself is sent to Claude; it describes style, but review it |
 | Lost audit trail | Log written before each cloud call | Not tamper-proof (a local file you own) |
 | Disk theft | Planned VeraCrypt vault for `AURA-data` | Not done yet |
+| Private calendar/task/job text sent to Claude via tool results | Per-item screening of tool results (ADR-15), regression-tested for every read tool | Free text with no keyword from your never-send list is not detected |
+| Malicious `.ics` (huge rules, odd dates, HTML titles) | Size limit, bounded expansion, hostile rules degrade to one event, text stored inert and rendered with `textContent` | Time-zone conversion is not done |
+| Hostile or corrupt backup file | Authenticated encryption; restore rejects unsafe paths and links, needs an empty target, checks DB integrity | A backup made while compromised restores the compromise |
+| Prompt injection through a calendar entry or note | Data-not-instructions rule, tier gate in `tools.execute`, local and cloud routes share it | Auto tier-1 actions can still be triggered (reversible, logged) |
+| Dashboard XSS | No HTML sinks (tested), no inline scripts, nothing loaded from the internet | |
 
 ## 6. Testing strategy
 Unit tests on services; the agent loop with a scripted fake Claude (asserts what the model is sent); HTTP tests for the security guards and the approval flow. Run: `cd backend && ../.venv/Scripts/python -m pytest -q tests`.
@@ -81,6 +100,7 @@ Unit tests on services; the agent loop with a scripted fake Claude (asserts what
 ## 7. Known gaps / next
 - Google Calendar provider and Gmail (needs your OAuth keys; Google vs Outlook undecided)
 - Semantic memory via local embeddings
+- Per-item private flag for events/tasks (today privacy is inferred from your never-send topics)
 - Gmail / Outlook `MailProvider` (needs your choice and keys), inbox triage
 - Use draft edits to refresh the style guide automatically
 - VeraCrypt vault; streaming responses

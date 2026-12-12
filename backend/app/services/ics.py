@@ -23,6 +23,7 @@ from ..models import Event
 
 HORIZON_DAYS = 120
 MAX_OCCURRENCES = 200
+MAX_ITERATIONS = 100_000
 MAX_BYTES = 2_000_000
 DAYS = ["MO", "TU", "WE", "TH", "FR", "SA", "SU"]
 
@@ -168,6 +169,13 @@ def expand(ev: Parsed, now: datetime) -> Tuple[List[Parsed], bool]:
     rule = _rule(ev.rrule)
     if rule.get("FREQ") not in ("DAILY", "WEEKLY", "MONTHLY", "YEARLY") or "BYSETPOS" in rule or "BYMONTHDAY" in rule:
         return [ev], True  # keep the first occurrence only
+    try:
+        return _expand_rule(ev, rule, now), False
+    except (ValueError, OverflowError):  # hostile or nonsensical rule (INTERVAL=1e12, COUNT=abc, year 1 ...)
+        return [ev], True
+
+
+def _expand_rule(ev: Parsed, rule: Dict[str, str], now: datetime) -> List[Parsed]:
     until = None
     if "UNTIL" in rule:
         try:
@@ -179,11 +187,13 @@ def expand(ev: Parsed, now: datetime) -> Tuple[List[Parsed], bool]:
     length = ev.end - ev.start
     out: List[Parsed] = []
     for n, occ in enumerate(_occurrences(ev.start, rule), start=1):
-        if (limit and n > limit) or (until and occ > until + timedelta(days=1)) or occ > horizon or len(out) >= MAX_OCCURRENCES:
+        # MAX_ITERATIONS bounds the work for rules that start centuries ago and never reach "now"
+        if (limit and n > limit) or (until and occ > until + timedelta(days=1)) or occ > horizon \
+                or len(out) >= MAX_OCCURRENCES or n > MAX_ITERATIONS:
             break
         if occ >= floor:
             out.append(Parsed(ev.title, occ, occ + length, ev.notes))
-    return out, False
+    return out
 
 
 # ---------------- import / export ----------------

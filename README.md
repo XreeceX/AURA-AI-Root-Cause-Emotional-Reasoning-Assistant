@@ -2,7 +2,7 @@
 
 A personal AI assistant that runs on your own machine. Claude does the planning and writing; a local model handles anything private; your memory and profile stay on your disk.
 
-> Status: **Phase 1 + part of Phase 2**. Chat dashboard (Jarvis HUD) with long-term memory, a local calendar, tool use, an approval queue, writing-style learning and drafts, a spend cap and a kill switch. Gmail/Google Calendar, voice and proactive briefs come in later phases. Design and decisions: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+> Status: Jarvis-style HUD with long-term memory (keyword + meaning search), a local calendar (import/export `.ics`), tasks and reminders, a job tracker, writing-style learning and drafts, a morning brief, a spend cap, a kill switch, encrypted backups, and an approval queue for anything destructive. Private requests are handled, tools included, by a local model. Gmail/Google Calendar and voice come next (they need your accounts and downloads). Design and decisions: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## How privacy works
 - **Your data lives outside this repo**, in a data folder (default: `AURA-data` next to the repo, e.g. `X:\AURA-data`; change with `AURA_DATA_DIR`). This repo is public, so nothing personal is ever committed.
@@ -26,8 +26,18 @@ python run.py ask --local "..."             # force the local model
 python run.py style-import <folder>         # learn your writing from .eml / .mbox / .txt files (txt: separate messages with a --- line)
 python run.py style-guide                   # write your style guide with the local model
 python run.py usage                         # Claude spend today / this month vs caps
+python run.py reindex                       # embed memories for meaning-based search (ollama pull nomic-embed-text first)
+python run.py backup                        # encrypted backup of your data folder (asks for a passphrase)
+python run.py verify-backup <file>          # check a backup and list what is inside
+python run.py restore <file> --to <folder>  # restore into a NEW, EMPTY folder, then point AURA_DATA_DIR at it
 python run.py                               # start the dashboard at http://127.0.0.1:8000
 ```
+
+**Proactive:** while the server runs, AURA builds a morning brief at 07:30 (`AURA_BRIEF_TIME`) and reminds you about tasks and events 15 minutes ahead. The brief is written locally and never calls Claude. Use "brief me" in the Briefing panel any time.
+
+**Calendar:** export your Google/Outlook calendar as `.ics` and use "import .ics" in the Schedule panel; repeat events are expanded 120 days ahead. Importing twice is safe.
+
+**Privacy of tool results:** anything AURA reads (events, tasks, jobs, memories) is screened before Claude sees it. If an item mentions one of your never-send topics, all of its text is withheld from Claude; emails and phone numbers are masked.
 
 Spend caps default to $3/day and $30/month (`AURA_DAILY_BUDGET_USD`, `AURA_MONTHLY_BUDGET_USD` in `.env`). The KILL SWITCH button in the dashboard (or an empty file named `PAUSED` in your data folder) stops all model calls and actions until you resume.
 

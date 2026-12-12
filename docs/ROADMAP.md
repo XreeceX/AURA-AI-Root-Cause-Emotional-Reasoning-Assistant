@@ -8,6 +8,9 @@ Status as of 2026-12-12. Items marked **keyless** need no accounts or keys, so t
 - HUD redesign
 - Phase 2 (keyless): spend cap, kill switch, writing-style import + guide, drafts
 
+## Completed in the autonomous run (all 8 items below are built, tested and committed on `feature/autonomy-batch`)
+Tasks and job tracker; local-model tool use; scheduler + morning brief; `.ics` import/export; encrypted backup/restore; semantic memory; streaming progress; security review (found and fixed: tool results bypassing the privacy router, per-item privacy, hostile recurrence rules).
+
 ## This run (keyless, built in this order)
 1. **Tasks, reminders, job tracker.** `Task` (title, due, done) and `Job` (company, role, url, status, notes, fit score vs profile). Tools: add/list/complete task, add/list/update job. Both feed the morning brief.
 2. **Local model can use tools.** Ollama tool calling for the private route, so a private request ("add my dentist appointment") can act without ever reaching Claude. Same permission tiers and approvals.
