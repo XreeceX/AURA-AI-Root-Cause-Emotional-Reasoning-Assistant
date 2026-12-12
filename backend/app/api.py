@@ -4,11 +4,12 @@ import uuid
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 from sqlmodel import Session, select
 
 from .core import audit, killswitch
-from .db import get_db
+from .db import get_db, get_session
 from .models import Draft, Notification
 from .services import ics as ics_svc
 from .services import scheduler
@@ -41,6 +42,48 @@ def chat(body: ChatIn, db: Session = Depends(get_db)):
     except RuntimeError as e:
         raise HTTPException(502, str(e))
     return out
+
+
+@router.post("/chat/stream")
+def chat_stream(body: ChatIn):
+    """Same as /chat, but sends live progress as server-sent events:
+    route, step, tool ... then one `done` event with the full result (or `error`)."""
+    import queue
+    import threading
+
+    events: "queue.Queue" = queue.Queue()
+    finished = object()
+    session_id = body.session_id or uuid.uuid4().hex
+
+    def work():
+        with get_session() as db:
+            try:
+                out = agent.chat(db, body.message, session_id, force_local=body.local_only,
+                                 on_event=lambda kind, **data: events.put({"type": kind, **data}))
+                events.put({"type": "done", **out})
+            except killswitch.Paused as e:
+                events.put({"type": "error", "status": 423, "detail": str(e)})
+            except usage_svc.BudgetExceeded as e:
+                events.put({"type": "error", "status": 429, "detail": str(e)})
+            except RuntimeError as e:
+                events.put({"type": "error", "status": 502, "detail": str(e)})
+            except Exception as e:  # never leave the browser hanging on an unexpected failure
+                audit.log("chat_error", error=repr(e))
+                events.put({"type": "error", "status": 500, "detail": "Something went wrong. Details are in the audit log."})
+            finally:
+                events.put(finished)
+
+    threading.Thread(target=work, name="aura-chat", daemon=True).start()
+
+    def stream():
+        while True:
+            item = events.get()
+            if item is finished:
+                return
+            yield f"data: {json.dumps(item, default=str)}\n\n"
+
+    return StreamingResponse(stream(), media_type="text/event-stream",
+                             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
 
 
 # ---- spend and kill switch ----

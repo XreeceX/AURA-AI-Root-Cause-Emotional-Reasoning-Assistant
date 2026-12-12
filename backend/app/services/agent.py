@@ -52,7 +52,11 @@ def _history(db: Session, session_id: str, cloud: bool) -> List[Dict[str, str]]:
     return msgs
 
 
-def _claude_reply(db, profile, text, history, claude_create):
+def _noop(_kind: str, **_data) -> None:
+    pass
+
+
+def _claude_reply(db, profile, text, history, claude_create, emit=_noop):
     request = llm.build_claude_request(text, profile)
     request["system"] = request["system"] + [_now_block()]
     request["tools"] = tools.claude_tool_defs()
@@ -64,6 +68,7 @@ def _claude_reply(db, profile, text, history, claude_create):
         killswitch.ensure_running()
         usage.check_budget(db)
         audit.log("cloud_request", model=request["model"], sent_to_cloud=request)
+        emit("step", text="Asking Claude")
         response = claude_create(request)
         usage.record(db, response, request["model"])
         if response.stop_reason == "refusal":
@@ -78,6 +83,7 @@ def _claude_reply(db, profile, text, history, claude_create):
         for block in response.content:
             if block.type != "tool_use":
                 continue
+            emit("tool", name=block.name)
             out = tools.execute(db, block.name, dict(block.input), cloud=True)
             calls.append({"tool": block.name, "args": dict(block.input)})
             if out.get("status") == "pending_approval":
@@ -92,7 +98,7 @@ def _local_tool_defs():
             for t in tools.claude_tool_defs()]
 
 
-def _local_reply(db, profile, text, history, chat_local=None):
+def _local_reply(db, profile, text, history, chat_local=None, emit=_noop):
     """Private route: the local model may use the same tools, under the same tiers and approvals.
     Private memory is visible here because nothing leaves the machine."""
     chat_local = chat_local or llm.chat_local
@@ -109,6 +115,7 @@ def _local_reply(db, profile, text, history, chat_local=None):
     for _ in range(MAX_STEPS):
         killswitch.ensure_running()
         audit.log("local_request", model=request["model"])
+        emit("step", text="Thinking locally")
         msg = chat_local(request)
         tool_calls = msg.get("tool_calls") or []
         if not tool_calls:
@@ -122,6 +129,7 @@ def _local_reply(db, profile, text, history, chat_local=None):
                     args = json.loads(args)
                 except ValueError:
                     args = {}
+            emit("tool", name=name)
             out = tools.execute(db, name, dict(args), cloud=False)
             calls.append({"tool": name, "args": dict(args)})
             if out.get("status") == "pending_approval":
@@ -131,12 +139,15 @@ def _local_reply(db, profile, text, history, chat_local=None):
 
 
 def chat(db: Session, text: str, session_id: str, claude_create: Optional[Callable] = None,
-         force_local: bool = False) -> Dict[str, Any]:
+         force_local: bool = False, on_event: Optional[Callable] = None) -> Dict[str, Any]:
+    """`on_event(kind, **data)` receives live progress: route, step, tool. It must not raise."""
+    emit = on_event or _noop
     killswitch.ensure_running()
     profile = load_profile()
     decision = decide(text, private_topics(profile))
     route = "local" if (force_local or decision.route == "local") else "claude"
     cloud = route == "claude"
+    emit("route", route=route)
     history = _history(db, session_id, cloud=cloud)
 
     db.add(ChatMessage(session_id=session_id, role="user", text=text,
@@ -145,9 +156,9 @@ def chat(db: Session, text: str, session_id: str, claude_create: Optional[Callab
 
     calls, pending = [], []
     if cloud:
-        reply, calls, pending = _claude_reply(db, profile, decision.text, history, claude_create or llm.create_claude_message)
+        reply, calls, pending = _claude_reply(db, profile, decision.text, history, claude_create or llm.create_claude_message, emit)
     else:
-        reply, calls, pending = _local_reply(db, profile, text, history)
+        reply, calls, pending = _local_reply(db, profile, text, history, emit=emit)
 
     db.add(ChatMessage(session_id=session_id, role="assistant", text=reply,
                        cloud_text=reply if cloud else None, route=route))

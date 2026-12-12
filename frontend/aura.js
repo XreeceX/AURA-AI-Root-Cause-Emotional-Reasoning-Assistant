@@ -159,7 +159,8 @@
         i = Math.min(text.length, i + Math.max(2, Math.ceil(text.length / 160)));
         node.textContent = text.slice(0, i);
         $('log').scrollTop = $('log').scrollHeight;
-        i < text.length ? requestAnimationFrame(step) : done();
+        // setTimeout, not requestAnimationFrame: browsers pause rAF in background tabs and the reply would stall
+        i < text.length ? setTimeout(step, 16) : done();
       };
       step();
     });
@@ -176,6 +177,35 @@
     return { m, body };
   }
 
+  // Reads /api/chat/stream (server-sent events). Resolves with the final result, rejects on an error event.
+  async function streamChat(message, onEvent) {
+    const r = await fetch('/api/chat/stream', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ message, session_id: session, local_only: $('local').checked }),
+    });
+    if (!r.ok || !r.body) throw new Error(r.statusText || 'request failed');
+    const reader = r.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '', result = null;
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      let cut;
+      while ((cut = buffer.indexOf('\n\n')) >= 0) {
+        const line = buffer.slice(0, cut).trim();
+        buffer = buffer.slice(cut + 2);
+        if (!line.startsWith('data: ')) continue;
+        const ev = JSON.parse(line.slice(6));
+        if (ev.type === 'error') throw new Error(ev.detail);
+        if (ev.type === 'done') result = ev; else onEvent(ev);
+      }
+    }
+    if (!result) throw new Error('connection closed before a reply arrived');
+    return result;
+  }
+
   $('form').addEventListener('submit', async (e) => {
     e.preventDefault();
     const text = $('msg').value.trim();
@@ -186,9 +216,12 @@
     $('send').disabled = true;
     orb.set('thinking');
     try {
-      const out = await api('/chat', {
-        method: 'POST',
-        body: JSON.stringify({ message: text, session_id: session, local_only: $('local').checked }),
+      const out = await streamChat(text, (ev) => {
+        // live progress: which brain, which step, which tool
+        const label = ev.type === 'route' ? (ev.route === 'local' ? 'Private: staying on this machine' : 'Using Claude')
+          : ev.type === 'tool' ? `Using ${ev.name.replace(/_/g, ' ')}`
+          : ev.type === 'step' ? ev.text : null;
+        if (label) wait.body.textContent = label + '…';
       });
       const tools = out.tool_calls.map((c) => c.tool).join(', ');
       wait.m.querySelector('.meta')?.remove();
