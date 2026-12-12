@@ -7,40 +7,53 @@
 <link rel="stylesheet" href="aura.css">
 </head>
 <body>
-<header class="top">
-  <h1>AURA</h1>
-  <div id="status" class="dim">checking…</div>
+<div class="bg" aria-hidden="true"></div>
+
+<header class="bar">
+  <div class="brand"><span class="dot"></span>A&nbsp;U&nbsp;R&nbsp;A</div>
+  <div class="sys" id="status">LINK CHECK…</div>
+  <div class="clock"><span id="date"></span><b id="clock"></b></div>
 </header>
 
-<main class="grid">
-  <section class="panel chat">
+<main class="hud">
+  <section class="col left">
+    <article class="panel">
+      <h2>Schedule <i>next 7 days</i></h2>
+      <ul id="events" class="list"></ul>
+    </article>
+    <article class="panel grow">
+      <h2>Memory <i>long-term</i></h2>
+      <form id="memForm" class="mini"><input id="memText" placeholder="store a memory" autocomplete="off"><button aria-label="Add memory">+</button></form>
+      <ul id="memory" class="list"></ul>
+    </article>
+  </section>
+
+  <section class="center">
+    <div class="orbwrap">
+      <canvas id="orb" width="520" height="520" aria-hidden="true"></canvas>
+      <div id="stateLabel" class="state">STANDING BY</div>
+    </div>
     <div id="log" class="log" aria-live="polite"></div>
-    <form id="form" class="composer">
-      <input id="msg" autocomplete="off" placeholder="Ask AURA…  e.g. “Add gym tomorrow 6pm for an hour”" required>
-      <label class="dim"><input type="checkbox" id="local"> local only</label>
-      <button type="submit" id="send">Send</button>
+    <form id="form" class="cmd">
+      <span class="prompt">&gt;</span>
+      <input id="msg" autocomplete="off" placeholder="Give AURA a command…" required>
+      <label class="secure" title="Keep this message on the local model only">
+        <input type="checkbox" id="local"><span>LOCAL ONLY</span>
+      </label>
+      <button type="submit" id="send">SEND</button>
     </form>
   </section>
 
-  <aside class="side">
-    <section class="panel">
-      <h2>Needs your approval <span id="apCount" class="badge">0</span></h2>
-      <div id="approvals" class="dim">Nothing waiting.</div>
-    </section>
-    <section class="panel">
-      <h2>Memory</h2>
-      <form id="memForm" class="mini"><input id="memText" placeholder="Add a memory…"><button>Add</button></form>
-      <ul id="memory" class="list"></ul>
-    </section>
-    <section class="panel">
-      <h2>Next 7 days</h2>
-      <ul id="events" class="list"></ul>
-    </section>
-    <section class="panel">
-      <h2>Sent to Claude <button id="auditBtn" class="link">refresh</button></h2>
-      <ul id="audit" class="list dim"></ul>
-    </section>
-  </aside>
+  <section class="col right">
+    <article class="panel alert" id="apPanel">
+      <h2>Approvals <b id="apCount" class="badge">0</b></h2>
+      <div id="approvals" class="empty">All clear.</div>
+    </article>
+    <article class="panel grow">
+      <h2>Transmissions <i>sent to Claude</i> <button id="auditBtn" class="link" type="button">refresh</button></h2>
+      <ul id="audit" class="list"></ul>
+    </article>
+  </section>
 </main>
 <script src="aura.js"></script>
 </body>
