@@ -10,7 +10,7 @@ from sqlmodel import Session, select
 
 from .core import audit, killswitch
 from .db import get_db, get_session
-from .models import Draft, Event, Job, Notification, Task
+from .models import ChatMessage, Draft, Event, Job, Notification, Task
 from .services import ics as ics_svc
 from .services import voice as voice_svc
 from .services import scheduler
@@ -43,6 +43,15 @@ def chat(body: ChatIn, db: Session = Depends(get_db)):
     except RuntimeError as e:
         raise HTTPException(502, str(e))
     return out
+
+
+@router.get("/chat/history")
+def chat_history(session_id: str, limit: int = 40, db: Session = Depends(get_db)):
+    """Recent messages of one conversation, oldest first, so the dashboard can restore it after a reload.
+    Local-only: private messages are shown to you here exactly as you wrote them."""
+    rows = db.exec(select(ChatMessage).where(ChatMessage.session_id == session_id)
+                   .order_by(ChatMessage.id.desc()).limit(max(1, min(limit, 200)))).all()
+    return [{"role": r.role, "text": r.text, "route": r.route, "at": r.created_at.isoformat()} for r in reversed(rows)]
 
 
 @router.post("/voice/transcribe")

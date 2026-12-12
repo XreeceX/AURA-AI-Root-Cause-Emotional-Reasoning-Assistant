@@ -2,7 +2,10 @@
 (() => {
   const $ = (id) => document.getElementById(id);
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const session = crypto.randomUUID().replace(/-/g, '');
+  // The conversation id survives reloads, so the transcript comes back (see restoreChat below).
+  const newId = () => crypto.randomUUID().replace(/-/g, '');
+  let session = localStorage.getItem('aura.session') || newId();
+  localStorage.setItem('aura.session', session);
 
   const el = (tag, text, cls) => {
     const n = document.createElement(tag);
@@ -295,6 +298,18 @@
     }
   });
 
+  async function restoreChat() {
+    try {
+      const rows = await api('/chat/history?session_id=' + encodeURIComponent(session));
+      rows.forEach((r) => addMsg(r.role === 'user' ? 'user' : 'ai', r.text, r.role === 'user' ? null : (r.route === 'local' ? 'LOCAL MODEL' : 'CLAUDE')));
+    } catch (_) { /* an empty transcript is fine */ }
+  }
+  $('newChat').onclick = () => {
+    session = newId();
+    localStorage.setItem('aura.session', session);
+    $('log').replaceChildren();
+  };
+
   // ------------------------------------------------------------ approvals
   async function loadApprovals() {
     const list = await api('/approvals');
@@ -562,6 +577,7 @@
   orb.set('idle');
   loadStatus();
   refreshAll();
+  restoreChat();
   setInterval(() => { loadNotes().catch(() => {}); loadUsage().catch(() => {}); }, 30000);  // pick up scheduler output
   $('msg').focus();
 })();

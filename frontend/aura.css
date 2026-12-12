@@ -95,6 +95,7 @@ button:disabled{opacity:.4;cursor:default}
 .orbwrap{position:relative;width:min(100%,360px);aspect-ratio:1;flex:none;margin-top:-6px}
 #orb{width:100%;height:100%;display:block}
 .state{position:absolute;left:0;right:0;bottom:6%;text-align:center;font:600 11px var(--mono);letter-spacing:.4em;color:var(--cyan);text-shadow:0 0 10px rgba(53,224,255,.8)}
+.newchat{position:absolute;right:0;top:0;margin:0}
 .state.thinking{color:var(--amber);text-shadow:0 0 10px rgba(255,179,71,.8)}
 
 /* transcript */
