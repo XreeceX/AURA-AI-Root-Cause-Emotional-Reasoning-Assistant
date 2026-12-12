@@ -1,7 +1,7 @@
 """HTTP layer: thin. Validates input, calls services, shapes output."""
 import json
 import uuid
-from typing import List, Optional
+from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import StreamingResponse
@@ -37,11 +37,11 @@ def chat(body: ChatIn, db: Session = Depends(get_db)):
     try:
         out = agent.chat(db, body.message, body.session_id or uuid.uuid4().hex, force_local=body.local_only)
     except killswitch.Paused as e:
-        raise HTTPException(423, str(e))
+        raise HTTPException(423, str(e)) from None
     except usage_svc.BudgetExceeded as e:
-        raise HTTPException(429, str(e))
+        raise HTTPException(429, str(e)) from None
     except RuntimeError as e:
-        raise HTTPException(502, str(e))
+        raise HTTPException(502, str(e)) from None
     return out
 
 
@@ -62,7 +62,7 @@ async def voice_transcribe(request: Request):
     try:
         killswitch.ensure_running()
     except killswitch.Paused as e:
-        raise HTTPException(423, str(e))
+        raise HTTPException(423, str(e)) from None
     length = int(request.headers.get("content-length") or 0)
     if length > voice_svc.MAX_AUDIO_BYTES:
         raise HTTPException(413, "audio is too long (limit 10 MB)")
@@ -70,9 +70,9 @@ async def voice_transcribe(request: Request):
     try:
         return await asyncio.to_thread(voice_svc.transcribe, audio)
     except ValueError as e:
-        raise HTTPException(413 if "too long" in str(e) else 422, str(e))
+        raise HTTPException(413 if "too long" in str(e) else 422, str(e)) from None
     except voice_svc.VoiceUnavailable as e:
-        raise HTTPException(503, str(e))
+        raise HTTPException(503, str(e)) from None
 
 
 @router.post("/chat/stream")
@@ -221,7 +221,7 @@ def calendar_import(body: IcsIn, db: Session = Depends(get_db)):
     try:
         result = ics_svc.import_text(db, body.ics)
     except ValueError as e:
-        raise HTTPException(413, str(e))
+        raise HTTPException(413, str(e)) from None
     audit.log("calendar_import", **result)
     return result
 
@@ -255,7 +255,7 @@ def brief_now(db: Session = Depends(get_db)):
     try:
         killswitch.ensure_running()
     except killswitch.Paused as e:
-        raise HTTPException(423, str(e))
+        raise HTTPException(423, str(e)) from None
     return scheduler.make_brief(db, force=True)
 
 
@@ -291,7 +291,7 @@ def tasks_add(body: TaskIn, db: Session = Depends(get_db)):
     try:
         return tasks_svc.add(db, body.title, datetime.fromisoformat(body.due) if body.due else None)
     except ValueError as e:
-        raise HTTPException(422, str(e))
+        raise HTTPException(422, str(e)) from None
 
 
 @router.post("/tasks/{task_id}/complete")
@@ -312,7 +312,7 @@ def jobs_add(body: JobIn, db: Session = Depends(get_db)):
     try:
         return jobs_svc.add(db, body.company, body.role, body.location, body.url, body.notes)
     except ValueError as e:
-        raise HTTPException(422, str(e))
+        raise HTTPException(422, str(e)) from None
 
 
 @router.put("/jobs/{job_id}")
@@ -320,7 +320,7 @@ def jobs_update(job_id: int, body: JobUpdate, db: Session = Depends(get_db)):
     try:
         j = jobs_svc.update(db, job_id, body.status, body.notes)
     except ValueError as e:
-        raise HTTPException(422, str(e))
+        raise HTTPException(422, str(e)) from None
     if not j:
         raise HTTPException(404, "job not found")
     return j
@@ -340,9 +340,9 @@ def _decide(db: Session, approval_id: int, approve: bool):
     try:
         return tools.decide(db, approval_id, approve)
     except LookupError:
-        raise HTTPException(404, "approval not found")
+        raise HTTPException(404, "approval not found") from None
     except ValueError as e:
-        raise HTTPException(409, str(e))
+        raise HTTPException(409, str(e)) from None
 
 
 @router.post("/approvals/{approval_id}/approve")
@@ -380,7 +380,7 @@ def events(start: str, end: str, db: Session = Depends(get_db)):
     try:
         return calendar_svc.get_calendar(db).list_events(datetime.fromisoformat(start), datetime.fromisoformat(end))
     except ValueError:
-        raise HTTPException(422, "start/end must be ISO 8601")
+        raise HTTPException(422, "start/end must be ISO 8601") from None
 
 
 @router.get("/audit")

@@ -1,4 +1,3 @@
-import json
 import urllib.error
 
 import pytest
@@ -204,6 +203,19 @@ def test_token_never_appears_in_errors_or_logs(db, monkeypatch):
     with pytest.raises(phone.PhoneError) as e2:
         phone._api("getMe")
     assert "SECRET-TOKEN" not in str(e2.value)
+
+
+def test_phone_errors_do_not_chain_the_original_exception(monkeypatch):
+    """The original network error can embed the request URL, which contains the bot token.
+    `raise ... from None` keeps it out of any traceback that gets logged."""
+    monkeypatch.setattr(settings, "telegram_bot_token", TOKEN)
+    monkeypatch.setattr(phone.urllib.request, "urlopen", lambda req, timeout=0: (_ for _ in ()).throw(
+        urllib.error.URLError("failed for " + req.full_url)))
+    with pytest.raises(phone.PhoneError) as e:
+        phone._api("getMe")
+    assert e.value.__cause__ is None and e.value.__suppress_context__ is True
+    import traceback
+    assert "SECRET-TOKEN" not in "".join(traceback.format_exception(e.value))
 
 
 def test_poll_advances_offset_and_survives_a_bad_update(db, sent, monkeypatch):

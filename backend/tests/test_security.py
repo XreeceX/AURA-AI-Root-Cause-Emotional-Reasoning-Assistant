@@ -4,8 +4,6 @@ import time
 from datetime import datetime
 from pathlib import Path
 
-from app.core import llm
-from app.models import Event
 from app.services import agent, ics, jobs, memory as mem, style, tasks, tools
 from app.services.calendar import LocalCalendar
 from app.settings import settings

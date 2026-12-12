@@ -32,7 +32,7 @@ def _load(local_only: bool):
     try:
         from faster_whisper import WhisperModel
     except ImportError:
-        raise VoiceUnavailable("faster-whisper is not installed. Run: pip install faster-whisper")
+        raise VoiceUnavailable("faster-whisper is not installed. Run: pip install faster-whisper") from None
     device = settings.stt_device
     compute = "int8" if device == "cpu" else "float16" if device == "cuda" else "default"
     try:
@@ -40,8 +40,8 @@ def _load(local_only: bool):
                             download_root=_download_root(), local_files_only=local_only)
     except Exception as e:  # missing files, bad device, corrupt cache ...
         if local_only:
-            raise VoiceUnavailable(f"Speech model `{settings.stt_model}` is not installed. Run: python run.py voice-setup")
-        raise VoiceUnavailable(f"Could not load the speech model: {e}")
+            raise VoiceUnavailable(f"Speech model `{settings.stt_model}` is not installed. Run: python run.py voice-setup") from None
+        raise VoiceUnavailable(f"Could not load the speech model: {e}") from None
 
 
 def _get_model():
@@ -81,7 +81,7 @@ def _decode(audio: bytes):
     try:
         container = av.open(io.BytesIO(audio), mode="r")
     except Exception:
-        raise ValueError("could not read that audio")
+        raise ValueError("could not read that audio") from None
     chunks, total = [], 0
     try:
         with container:
@@ -101,7 +101,7 @@ def _decode(audio: bytes):
     except ValueError:
         raise
     except Exception:
-        raise ValueError("could not read that audio")
+        raise ValueError("could not read that audio") from None
     if not chunks:
         raise ValueError("no speech heard")
     return np.concatenate(chunks).astype(np.float32) / 32768.0

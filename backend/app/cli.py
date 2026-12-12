@@ -107,7 +107,7 @@ def cmd_reindex(_args):
 
     init_db()
     embeddings.reset_cooldown()
-    done = total = 0
+    done = 0
     with get_session() as db:
         while True:
             n = embeddings.backfill(db, limit=100)

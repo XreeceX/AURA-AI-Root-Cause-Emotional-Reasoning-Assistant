@@ -90,7 +90,7 @@ def _decrypt(file: Path, passphrase: str) -> bytes:
     try:
         return AESGCM(_key(passphrase, salt)).decrypt(nonce, body, MAGIC)
     except InvalidTag:
-        raise BackupError("Wrong passphrase, or the backup file is damaged.")
+        raise BackupError("Wrong passphrase, or the backup file is damaged.") from None
 
 
 def _safe_members(tar: tarfile.TarFile, target: Path) -> List[tarfile.TarInfo]:

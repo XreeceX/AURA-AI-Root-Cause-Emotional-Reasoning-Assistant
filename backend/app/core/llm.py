@@ -125,13 +125,13 @@ def create_claude_message(request: Dict[str, Any]):
     try:
         return client.beta.messages.create(**request)
     except anthropic.AuthenticationError:
-        raise RuntimeError("Claude sign-in missing or invalid: set ANTHROPIC_API_KEY in X:\\AURA\\.env.")
+        raise RuntimeError("Claude sign-in missing or invalid: set ANTHROPIC_API_KEY in X:\\AURA\\.env.") from None
     except anthropic.RateLimitError:
-        raise RuntimeError("Claude rate limit reached after retries. Try again shortly.")
+        raise RuntimeError("Claude rate limit reached after retries. Try again shortly.") from None
     except anthropic.APIStatusError as e:
-        raise RuntimeError(f"Claude API error {e.status_code}: {e.message}")
+        raise RuntimeError(f"Claude API error {e.status_code}: {e.message}") from None
     except anthropic.APIConnectionError:
-        raise RuntimeError("Could not reach the Claude API. Check the internet connection.")
+        raise RuntimeError("Could not reach the Claude API. Check the internet connection.") from None
 
 
 def refusal_text(response) -> str:
@@ -154,9 +154,9 @@ def chat_local(request: Dict[str, Any]) -> Dict[str, Any]:
         with urllib.request.urlopen(req, timeout=300) as r:
             return json.load(r)["message"]
     except (urllib.error.URLError, OSError) as e:
-        raise RuntimeError(f"Local model unavailable ({e}). Is Ollama running with `{settings.local_model}` pulled?")
+        raise RuntimeError(f"Local model unavailable ({e}). Is Ollama running with `{settings.local_model}` pulled?") from None
     except (KeyError, ValueError) as e:
-        raise RuntimeError(f"Local model returned an unexpected reply ({e}).")
+        raise RuntimeError(f"Local model returned an unexpected reply ({e}).") from None
 
 
 def call_local(request: Dict[str, Any]) -> str:

@@ -15,7 +15,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Tuple
 
 from ..core import audit, gate
 from ..core.profile import load_profile, private_topics
@@ -71,13 +71,13 @@ def _get_json(url: str, params: Dict[str, str]) -> Any:
         with urllib.request.urlopen(req, timeout=TIMEOUT) as r:
             raw = r.read(MAX_BYTES + 1)
     except (urllib.error.URLError, OSError) as e:
-        raise LookupError_(f"lookup failed ({e})")
+        raise LookupError_(f"lookup failed ({e})") from None
     if len(raw) > MAX_BYTES:
         raise LookupError_("lookup response was too large")
     try:
         data = json.loads(raw)
     except ValueError:
-        raise LookupError_("lookup returned something that was not JSON")
+        raise LookupError_("lookup returned something that was not JSON") from None
     _cache[key] = (time.time(), data)
     return data
 

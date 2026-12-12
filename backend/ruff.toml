@@ -1,0 +1,8 @@
+# Lint settings. Run from the backend folder:  python -m ruff check app tests evals
+# (pip install ruff first; it is a developer tool, not needed to run AURA.)
+line-length = 140
+target-version = "py310"  # AURA supports Python 3.10+, so avoid newer-only suggestions such as datetime.UTC
+
+[lint]
+select = ["F", "E9", "B"]   # real bugs: unused/undefined names, syntax errors, bugbear checks
+ignore = ["B008"]            # FastAPI's Depends(...) in argument defaults is the framework's idiom

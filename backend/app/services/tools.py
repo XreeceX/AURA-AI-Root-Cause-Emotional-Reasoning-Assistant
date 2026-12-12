@@ -9,7 +9,7 @@ Tiers (see docs/ARCHITECTURE.md):
 through one place that applies the tier rules and writes the audit log.
 """
 from datetime import datetime
-from typing import Any, Callable, Dict
+from typing import Any, Dict
 
 from sqlmodel import Session, select
 

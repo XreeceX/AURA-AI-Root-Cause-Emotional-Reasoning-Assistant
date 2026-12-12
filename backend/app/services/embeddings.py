@@ -13,7 +13,7 @@ import math
 import time
 import urllib.error
 import urllib.request
-from typing import List, Optional, Tuple
+from typing import List, Tuple
 
 from sqlmodel import Session, select
 
@@ -61,7 +61,7 @@ def embed(texts: List[str], kind: str = "document") -> List[List[float]]:
         vectors = _post([prefix + t for t in texts])
     except (urllib.error.URLError, OSError, KeyError, ValueError) as e:
         _down_until = time.time() + COOLDOWN_SECONDS
-        raise EmbedUnavailable(f"embedding model unavailable: {e}")
+        raise EmbedUnavailable(f"embedding model unavailable: {e}") from e
     if len(vectors) != len(texts):
         raise EmbedUnavailable("embedding model returned the wrong number of vectors")
     return [_normalize(v) for v in vectors]
@@ -103,7 +103,7 @@ def backfill(db: Session, limit: int = 50) -> int:
         vectors = embed([m.text for m in todo])
     except EmbedUnavailable:
         return 0
-    for m, v in zip(todo, vectors):
+    for m, v in zip(todo, vectors, strict=True):  # embed() already guarantees equal lengths
         store(db, m.id, v)
     return len(todo)
 
@@ -124,7 +124,7 @@ def semantic_search(db: Session, query: str, include_private: bool, limit: int =
         vec = unpack(emb.vector)
         if len(vec) != len(q):
             continue
-        scored.append((mem, sum(a * b for a, b in zip(q, vec))))
+        scored.append((mem, sum(a * b for a, b in zip(q, vec, strict=True))))  # lengths checked just above
     scored.sort(key=lambda p: p[1], reverse=True)
     if not scored:
         return []

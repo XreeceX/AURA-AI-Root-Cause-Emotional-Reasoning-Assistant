@@ -6,7 +6,6 @@ from app.services import brief, jobs, memory as mem, scheduler, tasks, tools
 from app.services.calendar import LocalCalendar
 from app.settings import settings
 
-from sqlmodel import select
 
 NOW = datetime(2026, 12, 14, 8, 0)  # a Monday, after the 07:30 brief time
 

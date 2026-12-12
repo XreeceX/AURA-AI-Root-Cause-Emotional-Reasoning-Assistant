@@ -1,11 +1,9 @@
 import json
-import urllib.error
 
 import pytest
 
 from app.core import gate, llm, semantic_privacy as sp
 from app.core.privacy import decide
-from app.models import Memory
 from app.services import agent, lookups, memory as mem, tasks
 from app.settings import settings
 

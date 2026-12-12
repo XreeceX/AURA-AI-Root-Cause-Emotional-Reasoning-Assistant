@@ -15,7 +15,6 @@ channel is deliberately thin:
 """
 import json
 import threading
-import time
 import urllib.error
 import urllib.request
 from typing import Any, Callable, Dict, List, Optional
@@ -52,9 +51,9 @@ def _api(method: str, payload: Optional[Dict[str, Any]] = None, timeout: int = P
         with urllib.request.urlopen(req, timeout=timeout) as r:
             body = json.load(r)
     except urllib.error.HTTPError as e:
-        raise PhoneError(f"telegram {method}: HTTP {e.code}")
+        raise PhoneError(f"telegram {method}: HTTP {e.code}") from None
     except (urllib.error.URLError, OSError, ValueError):
-        raise PhoneError(f"telegram {method}: network error")
+        raise PhoneError(f"telegram {method}: network error") from None
     if not body.get("ok"):
         raise PhoneError(f"telegram {method}: {body.get('description', 'error')}")
     return body.get("result")

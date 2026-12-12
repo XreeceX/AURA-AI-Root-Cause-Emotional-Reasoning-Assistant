@@ -14,7 +14,7 @@ Import notes and limits (deliberate, documented):
 """
 import re
 from dataclasses import dataclass
-from datetime import date, datetime, timedelta, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Dict, Iterator, List, Optional, Tuple
 
 from sqlmodel import Session, select

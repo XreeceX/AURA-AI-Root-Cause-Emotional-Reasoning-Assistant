@@ -1,8 +1,10 @@
 import json
 from datetime import datetime
 
+import pytest
+
 from app.core import llm
-from app.models import Event, Memory
+from app.models import Memory
 from app.services import agent, memory as mem, tools
 from app.services.calendar import LocalCalendar
 
@@ -67,11 +69,8 @@ def test_approval_cannot_be_decided_twice(db):
     m = mem.remember(db, "once")
     ap_id = tools.execute(db, "forget", {"memory_id": m.id})["approval_id"]
     tools.decide(db, ap_id, True)
-    try:
+    with pytest.raises(ValueError, match="already"):
         tools.decide(db, ap_id, True)
-        assert False, "should raise"
-    except ValueError:
-        pass
 
 
 def test_unknown_tool_and_bad_args(db):

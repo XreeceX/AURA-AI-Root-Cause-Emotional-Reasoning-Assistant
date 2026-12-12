@@ -19,7 +19,6 @@ from ..models import Event, Notification, Task
 from ..settings import settings
 from . import brief as brief_svc
 from . import embeddings, phone
-from . import tasks as tasks_svc
 
 
 def _exists(db: Session, key: str) -> bool:
