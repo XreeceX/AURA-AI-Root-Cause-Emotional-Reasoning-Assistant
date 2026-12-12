@@ -188,7 +188,7 @@ REGISTRY: Dict[str, Dict[str, Any]] = {
     },
     "forget": {
         "tier": CONFIRM, "fn": t_forget,
-        "description": "Permanently delete one memory by id. Requires the user's approval.",
+        "description": "Permanently delete one memory by id. Find the id yourself first with search_memory; never ask the user for it. Once you have the id, call this tool immediately: the system itself asks for the user's approval.",
         "schema": _obj({"memory_id": _I}, ["memory_id"]),
     },
     "list_events": {
@@ -203,7 +203,7 @@ REGISTRY: Dict[str, Dict[str, Any]] = {
     },
     "delete_event": {
         "tier": CONFIRM, "fn": t_delete_event,
-        "description": "Delete a calendar event by id. Requires the user's approval.",
+        "description": "Delete a calendar event by id. Find the id yourself first with list_events over a wide date range (e.g. the next 60 days); never ask the user for it. Once you have the id, call this tool immediately: do NOT ask the user to confirm in your reply, because the system itself asks for their approval.",
         "schema": _obj({"event_id": _I}, ["event_id"]),
     },
 }
@@ -264,7 +264,7 @@ REGISTRY.update({
     },
     "complete_task": {
         "tier": REVERSIBLE, "fn": t_complete_task,
-        "description": "Mark a task as done.",
+        "description": "Mark a task as done. Find its id yourself first with list_tasks; never ask the user for it.",
         "schema": _obj({"task_id": _I}, ["task_id"]),
     },
     "add_job": {
