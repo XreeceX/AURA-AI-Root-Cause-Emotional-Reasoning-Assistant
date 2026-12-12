@@ -6,6 +6,8 @@ AURA runner (Windows, Mac, Linux).
     python run.py init            create your data folder and profile
     python run.py status          show which brains are ready
     python run.py ask "..."       ask AURA from the command line
+    python run.py serve           server only, in the background (no browser, no window); used by autostart
+    (more commands: python run.py --help)
 """
 import os
 import platform
@@ -59,11 +61,32 @@ def run_server():
         print("\nStopped")
 
 
+def run_background_server():
+    """Server only: no browser, no auto-reload, no console window; output goes to logs/server.log.
+    This is what the autostart task runs."""
+    import socket
+
+    with socket.socket() as s:
+        s.settimeout(1)
+        if s.connect_ex((HOST, PORT)) == 0:
+            print(f"AURA is already running on http://{HOST}:{PORT}/")
+            return
+    data_dir = Path(os.environ.get("AURA_DATA_DIR") or ROOT.parent / "AURA-data")
+    (data_dir / "logs").mkdir(parents=True, exist_ok=True)
+    flags = subprocess.CREATE_NO_WINDOW if platform.system() == "Windows" else 0
+    os.chdir(BACKEND_DIR)
+    with open(data_dir / "logs" / "server.log", "ab") as log:
+        subprocess.run([str(venv_bin("uvicorn")), "app.main:app", "--host", HOST, "--port", str(PORT), "--log-level", "warning"],
+                       stdout=log, stderr=log, creationflags=flags)
+
+
 def main():
     check_python()
     if not venv_bin("python").exists():
         setup()
     args = sys.argv[1:]
+    if args == ["serve"]:
+        return run_background_server()
     if args:
         sys.exit(run_cli(args))
     setup()
