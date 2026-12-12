@@ -294,6 +294,19 @@
   }
   $('auditBtn').onclick = loadAudit;
 
+  // ------------------------------------------------------------ calendar import
+  $('icsImport').onclick = () => $('icsFile').click();
+  $('icsFile').onchange = async () => {
+    const f = $('icsFile').files[0];
+    $('icsFile').value = '';
+    if (!f) return;
+    try {
+      const r = await api('/calendar/import', { method: 'POST', body: JSON.stringify({ ics: await f.text() }) });
+      alert(`Imported ${r.added} events (${r.duplicates} already there, ${r.unsupported} with unsupported repeat rules, ${r.unreadable} unreadable).`);
+    } catch (e) { alert('Import failed: ' + e.message); }
+    loadEvents();
+  };
+
   // ------------------------------------------------------------ briefing + reminders
   async function loadNotes() {
     const items = await api('/notifications');

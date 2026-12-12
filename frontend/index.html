@@ -26,7 +26,11 @@
       <div id="notes" class="empty">NOTHING NEW</div>
     </article>
     <article class="panel">
-      <h2>Schedule <i>next 7 days</i></h2>
+      <h2>Schedule <i>next 7 days</i>
+        <button id="icsImport" class="link" type="button" title="Bring in a Google/Outlook calendar export">import .ics</button>
+        <a id="icsExport" class="link" href="/api/calendar/export" download>export</a>
+        <input id="icsFile" type="file" accept=".ics,text/calendar" hidden>
+      </h2>
       <ul id="events" class="list"></ul>
     </article>
     <article class="panel">

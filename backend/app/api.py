@@ -10,6 +10,7 @@ from sqlmodel import Session, select
 from .core import audit, killswitch
 from .db import get_db
 from .models import Draft, Notification
+from .services import ics as ics_svc
 from .services import scheduler
 from .services import agent, calendar as calendar_svc, jobs as jobs_svc, memory as memory_svc, style as style_svc, tasks as tasks_svc, tools
 from .services import usage as usage_svc
@@ -108,6 +109,30 @@ def draft_send(draft_id: int, db: Session = Depends(get_db)):
     if "error" in out:
         raise HTTPException(423, out["error"])
     return out
+
+
+# ---- calendar import / export (.ics) ----
+
+class IcsIn(BaseModel):
+    ics: str = Field(min_length=1, max_length=2_500_000)
+
+
+@router.post("/calendar/import")
+def calendar_import(body: IcsIn, db: Session = Depends(get_db)):
+    try:
+        result = ics_svc.import_text(db, body.ics)
+    except ValueError as e:
+        raise HTTPException(413, str(e))
+    audit.log("calendar_import", **result)
+    return result
+
+
+@router.get("/calendar/export")
+def calendar_export(db: Session = Depends(get_db)):
+    from fastapi.responses import Response
+
+    return Response(ics_svc.export_text(db), media_type="text/calendar",
+                    headers={"Content-Disposition": 'attachment; filename="aura-calendar.ics"'})
 
 
 # ---- notifications and briefing ----
