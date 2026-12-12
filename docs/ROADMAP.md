@@ -1,30 +1,32 @@
 # AURA roadmap
 
-Status as of 2026-12-12. Items marked **keyless** need no accounts or keys, so they can be built and tested now. Items marked **blocked** wait on the user.
+Status: 2026-12-12. 242 tests, lint clean. Everything below marked **built** has been run against the real local models where it uses them.
 
-## Done
-- Phase 0: settings, profile, privacy router, audit log, Claude + local clients, CLI
-- Phase 1: chat agent, memory (FTS5), local calendar, tools with permission tiers, approval queue, localhost guards, dashboard
-- HUD redesign
-- Phase 2 (keyless): spend cap, kill switch, writing-style import + guide, drafts
+## Built
+- **Core:** settings, profile, audit log (rotating), Claude and local clients, kill switch, spend caps with usage metering
+- **Privacy:** keyword router with normalisation and a built-in vocabulary, **plus a local-model semantic check** (93% recall on unseen private phrasings, 0 false positives; strict mode), per-item private flag, tool results screened before Claude sees them
+- **Assistant:** chat with tools and an approval queue for anything destructive; the private route can use tools too (16/16 on the tool-use evaluation); live progress; conversations survive a reload
+- **Data:** memory (keyword + meaning search), calendar (local, `.ics` import/export), tasks and reminders, job tracker with fit score, writing-style learning and drafts, schema migrations
+- **Proactive:** morning brief, task and event reminders, notifications
+- **Voice:** push-to-talk, transcribed locally (faster-whisper); spoken replies with on-device voices only
+- **Safety and ops:** encrypted backup/restore, background server mode and autostart scripts (not installed), localhost-only API with host/origin guards, lint, evaluations, performance checks
+- **Optional, off until configured:** Telegram phone alerts/approvals (token), web lookups for places and jobs (setting)
+- **Docs:** `docs/ARCHITECTURE.md` (29 decisions, threat model), `docs/USER_GUIDE.md`
 
-## Completed in the autonomous run (all 8 items below are built, tested and committed on `feature/autonomy-batch`)
-Tasks and job tracker; local-model tool use; scheduler + morning brief; `.ics` import/export; encrypted backup/restore; semantic memory; streaming progress; security review (found and fixed: tool results bypassing the privacy router, per-item privacy, hostile recurrence rules).
+## Waiting on you
+| Item | What I need |
+|---|---|
+| Live Claude test, real cost figures | `ANTHROPIC_API_KEY` in `X:\AURA\.env` |
+| Gmail and Google/Outlook calendar sync | Which provider, then OAuth keys |
+| Learn your writing style | A folder of your sent mail (`.eml`, `.mbox` or `.txt`) |
+| Phone alerts | A Telegram bot token (steps in the user guide) |
+| Your details | Edit `X:\AURA-data\profile\me.yaml`; confirm your languages, city and monthly spend cap |
+| Autostart | Run `scripts\install-autostart.ps1` yourself if you want it |
 
-## This run (keyless, built in this order)
-1. **Tasks, reminders, job tracker.** `Task` (title, due, done) and `Job` (company, role, url, status, notes, fit score vs profile). Tools: add/list/complete task, add/list/update job. Both feed the morning brief.
-2. **Local model can use tools.** Ollama tool calling for the private route, so a private request ("add my dentist appointment") can act without ever reaching Claude. Same permission tiers and approvals.
-3. **Scheduler + notifications + morning brief.** In-process scheduler (no new service). Builds a brief from calendar, tasks, approvals, drafts, jobs and spend; stored as notifications and shown in the HUD. Written by the local model, so it is free and private.
-4. **Calendar import/export (.ics).** Bring Google/Outlook calendars in via an exported file; export back out.
-5. **Encrypted backup and restore.** Passphrase-derived key (scrypt + AES-GCM via `cryptography`); the 3-2-1 plan's first copy.
-6. **Semantic memory.** Local embeddings through Ollama (`nomic-embed-text`) blended with the keyword search; falls back to keywords when the embedding model is not installed.
-7. **Streaming replies.** Server-sent events so text appears as it is written.
-8. **Security review + docs.** Re-check the new surface (tools, scheduler, backup), update ARCHITECTURE and README.
-
-## Next (blocked or needs a decision)
-- **Blocked on your key:** live Claude test, cost calibration.
-- **Blocked on Google vs Outlook:** Gmail and Calendar providers behind the existing `MailProvider` and `CalendarProvider` interfaces; inbox triage.
-- **Needs your OK to download:** voice (Whisper speech-to-text ~1.5 GB, a local text-to-speech voice, speaker verification), semantic memory model (~270 MB).
-- **Needs your OK on privacy:** web lookups (restaurants, events, job boards) send a query to an outside service; planned as an opt-in setting, off by default.
-- VeraCrypt vault for the data folder (you install it; I wire the path).
-- Phone approvals (Telegram bot) once you have a token.
+## Ideas, not started
+- Speaker verification and a wake word (deliberately later: a button press plus the approval queue is the safer first design)
+- Non-English privacy checks (the vocabulary and the evaluation sets are English)
+- A VeraCrypt volume for the data folder (you install it; I point AURA at it)
+- GPU speech recognition (needs CUDA libraries) to cut transcription from about 5 s to under 1 s
+- A smaller dedicated model for the privacy check, to cut the 0.5 s per message further
+- Inbox triage and mail sending once a provider is connected (sending stays approval-gated)
