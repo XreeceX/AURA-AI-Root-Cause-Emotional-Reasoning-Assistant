@@ -12,6 +12,11 @@ env/
 dist/
 build/
 
+# Personal data: must never be committed (this repo is public)
+AURA-data/
+me.yaml
+audit.jsonl
+
 # Database
 *.db
 *.sqlite

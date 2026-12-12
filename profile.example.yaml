@@ -1,0 +1,48 @@
+# AURA profile template.
+# `python run.py init` copies this to <data folder>/profile/me.yaml (outside the repo).
+# Edit THAT copy with your real details, never this file: this repo is public.
+
+name: Your Name
+preferred_name: You
+home_city: Your City
+timezone: Europe/London
+languages: [English]
+
+work:
+  role: ""
+  looking_for_jobs: false
+  target_roles: []
+  target_locations: []
+  min_salary: null
+
+food:
+  favourite_cuisines: []
+  dislikes: []
+  dietary: []
+  usual_budget_per_person: null
+
+routines:
+  wake_time: "07:30"
+  work_hours: "09:00-17:00"
+
+people: []
+#  - name: Alex
+#    relation: friend
+#    notes: likes board games
+
+privacy:
+  # Requests that mention these topics are answered by the local model only
+  # and never sent to Claude. Add your own.
+  never_send_topics:
+    - health
+    - medical
+    - diagnosis
+    - therapy
+    - bank
+    - salary slip
+    - tax return
+    - password
+    - passport
+
+# Anything under `private` stays on this machine: it is never sent to a cloud model.
+private: {}

@@ -1,20 +1,35 @@
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 
+from .core.llm import status as llm_status
 from .db import init_db
-from .router_analysis import router as analysis_router
-from .router_feedback import router as feedback_router
-from .router_profile import router as profile_router
+from .settings import REPO_ROOT, settings
 
-
-app = FastAPI(title="AURA")
-app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
-app.include_router(analysis_router)
-app.include_router(feedback_router)
-app.include_router(profile_router)
-
-
-@app.on_event("startup")
-def startup():
+@asynccontextmanager
+async def lifespan(_app):
     init_db()
+    yield
 
+
+app = FastAPI(title="AURA", lifespan=lifespan)
+
+# Only pages served from this machine may call the API.
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[f"http://127.0.0.1:{settings.port}", f"http://localhost:{settings.port}"],
+    allow_methods=["GET", "POST"],
+    allow_headers=["*"],
+)
+
+
+@app.get("/health")
+def health():
+    """Reports which brains are configured. Contains no personal data."""
+    return {"ok": True, **llm_status()}
+
+
+# The dashboard is served from this app (same origin), not opened as a file.
+app.mount("/", StaticFiles(directory=REPO_ROOT / "frontend", html=True), name="frontend")

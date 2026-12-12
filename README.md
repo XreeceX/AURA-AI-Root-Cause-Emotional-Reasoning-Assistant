@@ -1,56 +1,46 @@
-# AURA MVP
+# AURA
 
-AURA (AI Root-Cause & Emotional Reasoning Assistant) runs locally with a FastAPI backend, lightweight NLP pipelines, and a minimal HTML frontend.
+A personal AI assistant that runs on your own machine. Claude does the planning and writing; a local model handles anything private; your memory and profile stay on your disk.
 
-## Features
-- Analyze free-text reflections into emotion, sentiment, facets, cognitive distortions, hypothesized causes, and a 7-day action plan
-- Capture user feedback to adapt personal profiles via bandit-style weight updates
-- Persist users, sessions, messages, inferences, feedback, and profiles in SQLite
-- Offline-friendly: Hugging Face pipelines load locally; no external services required
+> Status: **Phase 0 (foundations)**. Command-line assistant with privacy routing and an audit log. Chat dashboard, memory, calendar and voice come in later phases.
 
-## Quickstart
+## How privacy works
+- **Your data lives outside this repo**, in a data folder (default: `AURA-data` next to the repo, e.g. `X:\AURA-data`; change with `AURA_DATA_DIR`). This repo is public, so nothing personal is ever committed.
+- **Privacy router**: a request that mentions one of your never-send topics (health, bank, passwords…) or contains a secret-looking value (card number, password) goes to the **local model only**. Everything else has emails, phone numbers and ID numbers replaced with placeholders before it goes to Claude.
+- **Your profile**: Claude sees it without the `private` and `privacy` sections.
+- **Audit log**: `<data folder>/logs/audit.jsonl` records every request, and for Claude calls the exact payload that left the machine.
+- **Localhost only**: the server binds to `127.0.0.1` and only accepts browser calls from its own pages.
 
-**One command (works on Windows, Mac, Linux):**
+## Setup
+1. Python 3.10+.
+2. Claude sign-in (once): `ant auth login`, or set `ANTHROPIC_API_KEY`. Never put keys in this repo.
+3. Local brain (for private requests): install [Ollama](https://ollama.com), set `OLLAMA_MODELS` to a folder on a big drive, then `ollama pull qwen3:8b` (or set `AURA_LOCAL_MODEL`).
+4. `python run.py init`, then edit the `me.yaml` it prints.
+
+## Use
 ```bash
-python run.py
+python run.py status                        # which brains are ready
+python run.py ask "Plan my Saturday"        # privacy-routed answer
+python run.py ask --dry-run "..."           # show exactly what would be sent; sends nothing
+python run.py ask --local "..."             # force the local model
+python run.py                               # start the dashboard at http://127.0.0.1:8000
 ```
 
-On Unix systems, you can also make it executable:
+## Tests
 ```bash
-chmod +x run.py
-./run.py
+cd backend
+../.venv/Scripts/python -m pytest -q tests     # Windows; use ../.venv/bin/python on Mac/Linux
 ```
 
-This will:
-- Check Python 3.10+ is installed
-- Create a virtual environment
-- Install all dependencies
-- Start the server on http://localhost:8000
-- Open the frontend in your browser
-
-**Alternative (manual setup):**
-```bash
-python -m venv .venv
-# Windows: .venv\Scripts\activate
-# Mac/Linux: source .venv/bin/activate
-pip install -r backend/requirements.txt
-uvicorn backend.app.main:app --host 0.0.0.0 --port 8000 --reload
+## Layout
 ```
-Then open `frontend/index.html` in your browser.
-
-## API
-- `POST /analyze` `{text, user_id?, session_id?}` → inference payload
-- `POST /feedback` `{inference_id, helpful, notes?}` → feedback receipt + profile snapshot
-- `GET /profile/{user_id}` → current profile weights
-- `POST /profile/tune` `{user_id, deltas}` → manual profile adjustments
-
-## Docker
-```bash
-docker build -t aura .
-docker run -p 8000:8000 aura
+backend/app/settings.py       settings (env prefix AURA_)
+backend/app/core/profile.py   me.yaml loading, cloud view
+backend/app/core/privacy.py   routing + redaction
+backend/app/core/audit.py     append-only audit log
+backend/app/core/llm.py       Claude + local model clients, `ask`
+backend/app/cli.py            command line
+backend/app/main.py           FastAPI app (health + dashboard)
+frontend/                     dashboard page
+profile.example.yaml          template for your profile
 ```
-
-## Safety Notes
-- Not therapy or medical care. Displayed warnings remind users to seek professional help for crises.
-- Data stays on-device. Clearing the browser cache removes UI-side session traces.
-

@@ -1,12 +1,18 @@
 #!/usr/bin/env python3
 """
-Cross-platform runner for AURA.
-Usage: python run.py
+AURA runner (Windows, Mac, Linux).
+
+    python run.py                 set up and start the local dashboard (http://127.0.0.1:8000)
+    python run.py init            create your data folder and profile
+    python run.py status          show which brains are ready
+    python run.py ask "..."       ask AURA from the command line
 """
 import os
-import sys
-import subprocess
 import platform
+import subprocess
+import sys
+import threading
+import time
 import webbrowser
 from pathlib import Path
 
@@ -14,116 +20,55 @@ ROOT = Path(__file__).parent
 VENV_DIR = ROOT / ".venv"
 BACKEND_DIR = ROOT / "backend"
 REQUIREMENTS = BACKEND_DIR / "requirements.txt"
-FRONTEND_HTML = ROOT / "frontend" / "index.html"
+HOST, PORT = "127.0.0.1", 8000  # localhost only: never exposed to the network
 
-def is_windows():
-    return platform.system() == "Windows"
 
-def get_python():
-    if is_windows():
-        return sys.executable
-    return "python3"
+def venv_bin(name):
+    if platform.system() == "Windows":
+        return VENV_DIR / "Scripts" / f"{name}.exe"
+    return VENV_DIR / "bin" / name
 
-def get_venv_python():
-    if is_windows():
-        return VENV_DIR / "Scripts" / "python.exe"
-    return VENV_DIR / "bin" / "python"
-
-def get_venv_pip():
-    if is_windows():
-        return VENV_DIR / "Scripts" / "pip.exe"
-    return VENV_DIR / "bin" / "pip"
-
-def get_venv_uvicorn():
-    if is_windows():
-        return VENV_DIR / "Scripts" / "uvicorn.exe"
-    return VENV_DIR / "bin" / "uvicorn"
 
 def check_python():
-    version = sys.version_info
-    if version.major < 3 or (version.major == 3 and version.minor < 10):
-        print("❌ Python 3.10+ required. Found:", sys.version)
-        sys.exit(1)
-    print(f"✅ Python {version.major}.{version.minor}.{version.micro}")
+    if sys.version_info < (3, 10):
+        sys.exit(f"Python 3.10+ required. Found: {sys.version}")
 
-def setup_venv():
-    if VENV_DIR.exists():
-        print("✅ Virtual environment exists")
-        return
-    
-    print("📦 Creating virtual environment...")
-    subprocess.run([get_python(), "-m", "venv", str(VENV_DIR)], check=True)
-    print("✅ Virtual environment created")
 
-def install_deps():
-    pip = get_venv_pip()
-    if not pip.exists():
-        print("❌ pip not found in venv")
-        sys.exit(1)
-    
-    print("📦 Installing dependencies (this may take a few minutes)...")
-    subprocess.run([str(pip), "install", "-q", "-r", str(REQUIREMENTS)], check=True)
-    print("✅ Dependencies installed")
+def setup():
+    if not VENV_DIR.exists():
+        print("Creating virtual environment...")
+        subprocess.run([sys.executable, "-m", "venv", str(VENV_DIR)], check=True)
+    print("Installing dependencies...")
+    subprocess.run([str(venv_bin("python")), "-m", "pip", "install", "-q", "-r", str(REQUIREMENTS)], check=True)
 
-def open_browser():
-    url = f"file://{FRONTEND_HTML.absolute()}"
-    print(f"🌐 Opening browser at {url}")
-    try:
-        webbrowser.open(url)
-    except Exception as e:
-        print(f"⚠️  Could not open browser automatically: {e}")
-        print(f"   Please open: {FRONTEND_HTML.absolute()}")
+
+def run_cli(args):
+    os.chdir(BACKEND_DIR)
+    return subprocess.run([str(venv_bin("python")), "-m", "app.cli", *args]).returncode
+
 
 def run_server():
-    uvicorn = get_venv_uvicorn()
-    if not uvicorn.exists():
-        print("❌ uvicorn not found")
-        sys.exit(1)
-    
-    print("🚀 Starting AURA server on http://localhost:8000")
-    print("   Press Ctrl+C to stop")
-    print()
-    
+    url = f"http://{HOST}:{PORT}/"
+    threading.Thread(target=lambda: (time.sleep(2), webbrowser.open(url)), daemon=True).start()
+    print(f"AURA running at {url}  (Ctrl+C to stop)")
     os.chdir(BACKEND_DIR)
     try:
-        subprocess.run([
-            str(uvicorn),
-            "app.main:app",
-            "--host", "0.0.0.0",
-            "--port", "8000",
-            "--reload",
-            "--reload-dir", "app"
-        ], check=True)
+        subprocess.run([str(venv_bin("uvicorn")), "app.main:app", "--host", HOST, "--port", str(PORT),
+                        "--reload", "--reload-dir", "app"], check=True)
     except KeyboardInterrupt:
-        print("\n👋 Server stopped")
+        print("\nStopped")
+
 
 def main():
-    print("=" * 50)
-    print("AURA - AI Root-Cause & Emotional Reasoning Assistant")
-    print("=" * 50)
-    print()
-    
     check_python()
-    setup_venv()
-    install_deps()
-    
-    print()
-    print("=" * 50)
-    print("Starting AURA...")
-    print("=" * 50)
-    print()
-    
-    # Open browser after a short delay
-    import threading
-    def delayed_open():
-        import time
-        time.sleep(2)
-        open_browser()
-    
-    threading.Thread(target=delayed_open, daemon=True).start()
-    
+    if not venv_bin("python").exists():
+        setup()
+    args = sys.argv[1:]
+    if args:
+        sys.exit(run_cli(args))
+    setup()
     run_server()
+
 
 if __name__ == "__main__":
     main()
-
