@@ -40,4 +40,9 @@ def cloud_view(profile: Dict[str, Any]) -> Dict[str, Any]:
 
 
 def private_topics(profile: Dict[str, Any]):
-    return list((profile.get("privacy") or {}).get("never_send_topics") or [])
+    """Your never-send topics plus the built-in baseline (unless you turn the baseline off)."""
+    from .privacy import BASELINE_TOPICS
+
+    priv = profile.get("privacy") or {}
+    mine = [str(t) for t in priv.get("never_send_topics") or []]
+    return mine if priv.get("disable_baseline") else list(dict.fromkeys(mine + list(BASELINE_TOPICS)))
