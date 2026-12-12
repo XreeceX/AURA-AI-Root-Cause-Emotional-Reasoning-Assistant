@@ -48,6 +48,16 @@ Type or speak a command in the bar at the bottom. Examples:
 - **LOCAL ONLY** switch next to the send button forces one message to stay on this machine.
 - **Web lookups** (restaurants, job boards) are **off**. They send only your search words to OpenStreetMap, Remotive and Arbeitnow. Turn on with `AURA_WEB_LOOKUPS_ENABLED=true` in `.env`; every lookup is logged.
 
+## Phone alerts and approvals (optional, Telegram)
+
+Telegram is a third party and its servers see these messages, so this is off until you set it up, and the messages are kept thin.
+
+1. In Telegram, talk to **@BotFather**, create a bot, and copy its token into `.env` as `TELEGRAM_BOT_TOKEN=`.
+2. Restart AURA, open your new bot in Telegram and send `/start`. It replies with your chat id.
+3. Put that in `.env` as `TELEGRAM_CHAT_ID=` and restart. AURA now obeys only that chat.
+
+What you get: an alert when something needs approval (with Approve / Reject buttons for low-risk items such as forgetting a memory or deleting an event), reminders, and "your brief is ready". Sending an email always needs the dashboard. Commands: `/status`, `/approvals`, `/pause` (turns the kill switch on; turn it off in the dashboard). Messages never contain private details, and you cannot chat with AURA through Telegram.
+
 ## How your privacy is protected (plain version)
 
 - Everything you store is in `X:\AURA-data` on your computer. The code lives in the public GitHub repo; your data never does.
@@ -70,4 +80,4 @@ Type or speak a command in the bar at the bottom. Examples:
 
 ## Not built yet
 
-Gmail and Google/Outlook calendar sync (needs your choice of provider and an account connection), phone approvals, wake word and speaker recognition, encrypted drive for the data folder (VeraCrypt). See `docs/ROADMAP.md`.
+Gmail and Google/Outlook calendar sync (needs your choice of provider and an account connection), wake word and speaker recognition, an encrypted drive for the data folder (VeraCrypt). See `docs/ROADMAP.md`.

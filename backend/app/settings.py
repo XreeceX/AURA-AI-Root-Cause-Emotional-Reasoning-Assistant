@@ -59,6 +59,9 @@ class Settings(BaseSettings):
     google_client_secret: str = Field(default="", validation_alias="GOOGLE_CLIENT_SECRET")
     google_places_api_key: str = Field(default="", validation_alias="GOOGLE_PLACES_API_KEY")
     telegram_bot_token: str = Field(default="", validation_alias="TELEGRAM_BOT_TOKEN")
+    telegram_chat_id: str = Field(default="", validation_alias="TELEGRAM_CHAT_ID")  # the ONLY chat AURA will obey
+    # Tools you may approve from your phone. Anything outward-facing (e.g. send_draft) stays dashboard-only.
+    phone_approve_tools: str = "forget,delete_event"
 
     @property
     def allowed_hosts(self):

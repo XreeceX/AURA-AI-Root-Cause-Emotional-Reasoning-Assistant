@@ -18,7 +18,7 @@ from ..db import get_session
 from ..models import Event, Notification, Task
 from ..settings import settings
 from . import brief as brief_svc
-from . import embeddings
+from . import embeddings, phone
 from . import tasks as tasks_svc
 
 
@@ -33,6 +33,7 @@ def notify(db: Session, kind: str, title: str, body: str, key: str) -> Optional[
     db.add(n)
     db.commit()
     db.refresh(n)
+    phone.push_notification(n)
     return n
 
 

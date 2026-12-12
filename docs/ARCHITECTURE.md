@@ -77,6 +77,18 @@ Rules: services never import `api`; `core` never imports `services`; the LLM cal
 
 **ADR-21 Chat streams progress, not tokens.** The waits are in tool loops, so `/api/chat/stream` sends route / step / tool events and then the full reply. Unexpected failures return a generic message and the detail goes to the audit log, never to the browser.
 
+**ADR-22 The database upgrades itself, forward only.** `init_db` creates new tables, adds any column a model gained since the file was created (with its default), records `PRAGMA user_version`, and refuses to open a database written by a newer AURA. Verified on a copy of the real database. Data-changing migrations go in `db.MIGRATIONS`.
+
+**ADR-23 Privacy is a property of items, not just of text.** Events, tasks, jobs and drafts carry a `private` flag, set automatically when their text trips the router (including imported calendar entries) and togglable from the dashboard. Flagged items are withheld from Claude whole; their ids and dates stay visible so the model knows something is there.
+
+**ADR-24 The router normalises before it matches.** NFKC, zero-width and soft-hyphen removal, whitespace collapse; topics match common endings ("bank", "banks", "banking", "bank's"); a built-in baseline of sensitive topics is merged with your list (opt out with `privacy.disable_baseline`); secrets cover keys, tokens, JWTs, private keys and passwords. A false positive costs a local answer; a miss leaks, so the bias is deliberate (`river bank` stays local).
+
+**ADR-25 Voice is local end to end.** Push-to-talk records in the browser, the server decodes (PyAV, written against its stable API after the library's own decoder failed on current PyAV) and transcribes with faster-whisper on the CPU; audio is not written to disk. The model is fetched only by `voice-setup`, never implicitly. Spoken replies use only on-device voices because some browser voices stream text to an online service. Wake word and speaker verification are not built: always-on listening and voice-as-authentication are weaker than a button press plus the approval queue.
+
+**ADR-26 Web lookups are opt-in, narrow and audited.** Off by default and hidden from the model. When on: three fixed https hosts, search words only, private queries refused, size and time limits, each request in the audit log, and only short factual fields returned (job descriptions are dropped as untrusted text). Public web results are exempt from the privacy screen, which exists for your data.
+
+**ADR-27 The phone channel is thin by construction.** Telegram servers see its traffic, so: one allowed chat id; no free text reaches the assistant; messages carry no private detail; only `PHONE_APPROVE_TOOLS` (default `forget`, `delete_event`) can be approved from the phone, never outward actions like sending mail; `/pause` works from the phone, resuming does not. Without a token and chat id nothing runs.
+
 ## 5. Threat model (Phase 1)
 | Threat | Mitigation | Residual risk |
 |---|---|---|
@@ -93,6 +105,11 @@ Rules: services never import `api`; `core` never imports `services`; the LLM cal
 | Hostile or corrupt backup file | Authenticated encryption; restore rejects unsafe paths and links, needs an empty target, checks DB integrity | A backup made while compromised restores the compromise |
 | Prompt injection through a calendar entry or note | Data-not-instructions rule, tier gate in `tools.execute`, local and cloud routes share it | Auto tier-1 actions can still be triggered (reversible, logged) |
 | Dashboard XSS | No HTML sinks (tested), no inline scripts, nothing loaded from the internet | |
+| Telegram account or bot token compromised | One allowed chat id; phone can only approve a short low-risk list; sending and other outward actions are dashboard-only; kill switch can be turned on, not off, from the phone; no private text in messages | An attacker with your Telegram could approve `forget`/`delete_event` and see reminder text that passed the screen |
+| Web search poisoning / prompt injection from job or place results | Short factual fields only, descriptions dropped, results treated as data, tier gate unchanged | A hostile title can still be read by the model |
+| Searches revealing something private | Private queries refused; lookups off by default; every request audited | Search words reach OpenStreetMap/Remotive/Arbeitnow when enabled |
+| Voice: recording stored or sent | Decoded in memory, transcribed locally, nothing written (tested) | Browser may keep the microphone permission you grant |
+| Keyword filter evaded by disguise (fullwidth, zero-width, extra spaces) | Normalisation before matching, tested with evasion cases | Paraphrase or a language other than English can still slip past; use PRIV / LOCAL ONLY for certainty |
 
 ## 6. Testing strategy
 Unit tests on services; the agent loop with a scripted fake Claude (asserts what the model is sent); HTTP tests for the security guards and the approval flow. Run: `cd backend && ../.venv/Scripts/python -m pytest -q tests`.
@@ -100,7 +117,8 @@ Unit tests on services; the agent loop with a scripted fake Claude (asserts what
 ## 7. Known gaps / next
 - Google Calendar provider and Gmail (needs your OAuth keys; Google vs Outlook undecided)
 - Semantic memory via local embeddings
-- Per-item private flag for events/tasks (today privacy is inferred from your never-send topics)
+- Non-English privacy topics (the baseline list is English)
+- Speaker verification and wake word (see ADR-25 for why they are not first)
 - Gmail / Outlook `MailProvider` (needs your choice and keys), inbox triage
 - Use draft edits to refresh the style guide automatically
 - VeraCrypt vault; streaming responses

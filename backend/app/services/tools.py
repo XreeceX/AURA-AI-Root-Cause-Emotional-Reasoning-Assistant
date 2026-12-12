@@ -18,7 +18,7 @@ from ..core.profile import load_profile, looks_private, private_topics
 from ..models import Approval, Draft
 from . import memory as memory_svc
 from . import jobs as jobs_svc
-from . import lookups
+from . import lookups, phone
 from . import style as style_svc
 from . import tasks as tasks_svc
 from .calendar import get_calendar
@@ -326,6 +326,7 @@ def execute(db: Session, name: str, args: Dict[str, Any], cloud: bool = True) ->
         db.commit()
         db.refresh(ap)
         audit.log("approval_requested", approval_id=ap.id, tool=name, summary=ap.summary)
+        phone.push_approval(ap)
         return {"status": "pending_approval", "approval_id": ap.id,
                 "message": "Queued for the user's approval. Do not retry; tell the user it is waiting."}
     result = _run(db, name, args, cloud)
