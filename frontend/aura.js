@@ -24,8 +24,8 @@
   // ------------------------------------------------------------ orb
   const orb = (() => {
     const c = $('orb'), ctx = c.getContext('2d');
-    const COLORS = { idle: [53, 224, 255], speaking: [53, 224, 255], thinking: [255, 179, 71], paused: [255, 93, 108] };
-    const LEVEL = { idle: 0.3, thinking: 1, speaking: 0.65, paused: 0.05 };
+    const COLORS = { idle: [53, 224, 255], speaking: [53, 224, 255], thinking: [255, 179, 71], paused: [255, 93, 108], listening: [61, 255, 166] };
+    const LEVEL = { idle: 0.3, thinking: 1, speaking: 0.65, paused: 0.05, listening: 0.85 };
     let energy = 0.3, target = 0.3, t = 0;
     let cur = COLORS.idle.slice(), curTarget = COLORS.idle;
 
@@ -105,7 +105,7 @@
       requestAnimationFrame(frame);
     }
 
-    const label = { idle: 'STANDING BY', thinking: 'PROCESSING', speaking: 'RESPONDING', paused: 'PAUSED' };
+    const label = { idle: 'STANDING BY', thinking: 'PROCESSING', speaking: 'RESPONDING', paused: 'PAUSED', listening: 'LISTENING' };
     let state = 'idle', paused = false;
     const api = {
       // The kill switch overrides every other state until it is released.
@@ -117,6 +117,7 @@
         $('stateLabel').textContent = label[shown];
         $('stateLabel').classList.toggle('thinking', shown === 'thinking');
         $('stateLabel').classList.toggle('paused', shown === 'paused');
+        $('stateLabel').classList.toggle('listening', shown === 'listening');
         if (reduce) { energy = target; cur = curTarget.slice(); draw(); }
       },
       setPaused(value) { paused = value; api.set(state); },
@@ -144,6 +145,7 @@
       box.append(
         el('span', `CLAUDE ${claude ? 'ONLINE' : 'NO KEY'}`, claude ? 'ok' : 'bad'),
         el('span', `LOCAL ${local ? 'ONLINE' : 'OFFLINE'}`, local ? 'ok' : 'bad'),
+        el('span', `WEB LOOKUPS ${s.web_lookups ? 'ON' : 'OFF'}`, s.web_lookups ? 'warn' : ''),
       );
     } catch (_) {
       box.append(el('span', 'SERVER OFFLINE', 'bad'));
@@ -176,6 +178,59 @@
     $('log').scrollTop = $('log').scrollHeight;
     return { m, body };
   }
+
+  // ------------------------------------------------------------ voice (all on this machine)
+  let recorder = null, chunks = [];
+
+  async function toggleMic() {
+    if (recorder) { recorder.stop(); return; }
+    let stream;
+    try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
+    catch (e) { addMsg('ai', 'Microphone unavailable: ' + e.message).m.classList.add('err'); return; }
+    chunks = [];
+    const rec = recorder = new MediaRecorder(stream);
+    rec.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
+    rec.onstop = async () => {
+      stream.getTracks().forEach((t) => t.stop());  // release the microphone immediately
+      recorder = null;
+      $('mic').classList.remove('on');
+      const blob = new Blob(chunks, { type: rec.mimeType || 'audio/webm' });
+      orb.set('thinking');
+      try {
+        const r = await fetch('/api/voice/transcribe', { method: 'POST', headers: { 'content-type': blob.type }, body: blob });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(j.detail || r.statusText);
+        if (j.text) { $('msg').value = j.text; $('form').requestSubmit(); }
+        else addMsg('ai', 'I did not hear anything.');
+      } catch (e) {
+        addMsg('ai', 'Voice: ' + e.message).m.classList.add('err');
+      }
+      orb.set('idle');
+    };
+    rec.start();
+    $('mic').classList.add('on');
+    orb.set('listening');
+  }
+  $('mic').onclick = toggleMic;
+  document.addEventListener('keydown', (e) => { if (e.ctrlKey && e.key.toLowerCase() === 'm') { e.preventDefault(); toggleMic(); } });
+  if (!navigator.mediaDevices || !window.MediaRecorder) $('mic').disabled = true;
+
+  // Spoken replies use ONLY on-device voices: some browser voices stream your text to an online service.
+  const localVoice = () => (window.speechSynthesis ? speechSynthesis.getVoices().find((v) => v.localService) : null);
+  function speak(text) {
+    const v = localVoice();
+    if (!$('speak').checked || !v) return;
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text.slice(0, 1200));
+    u.voice = v;
+    speechSynthesis.speak(u);
+  }
+  function checkSpeakSupport() {
+    const ok = !!localVoice();
+    $('speak').disabled = !ok;
+    $('speakWrap').title = ok ? 'Read replies aloud using an on-device voice' : 'No on-device voice found; spoken replies are off so your text is never sent to an online voice.';
+  }
+  if (window.speechSynthesis) { speechSynthesis.onvoiceschanged = checkSpeakSupport; checkSpeakSupport(); } else { $('speak').disabled = true; }
 
   // Reads /api/chat/stream (server-sent events). Resolves with the final result, rejects on an error event.
   async function streamChat(message, onEvent) {
@@ -227,6 +282,7 @@
       wait.m.querySelector('.meta')?.remove();
       wait.m.appendChild(el('span', `${out.route === 'local' ? 'LOCAL MODEL' : 'CLAUDE'}${tools ? ' · ' + tools : ''}`, 'meta'));
       orb.set('speaking');
+      speak(out.reply);
       await typeInto(wait.body, out.reply);
     } catch (err) {
       wait.m.classList.add('err');

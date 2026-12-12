@@ -120,6 +120,18 @@ def cmd_reindex(_args):
     print(f"Embedded {done} memories with {settings.embed_model}.")
 
 
+def cmd_voice_setup(_args):
+    from .services import voice
+
+    print(f"Downloading the `{settings.stt_model}` speech model into {settings.models_dir / 'whisper'} (once; runs locally afterwards)...")
+    try:
+        voice.setup()
+    except voice.VoiceUnavailable as e:
+        print(f"Error: {e}", file=sys.stderr)
+        return 1
+    print("Speech model ready. Use the microphone button in the dashboard.")
+
+
 def cmd_usage(_args):
     from .db import get_session, init_db
     from .services import usage
@@ -156,6 +168,7 @@ def main(argv=None):
     si.set_defaults(fn=cmd_style_import)
     sub.add_parser("style-guide", help="write your style guide with the local model").set_defaults(fn=cmd_style_guide)
     sub.add_parser("usage", help="show Claude spend vs caps").set_defaults(fn=cmd_usage)
+    sub.add_parser("voice-setup", help="download the local speech-to-text model (once)").set_defaults(fn=cmd_voice_setup)
     sub.add_parser("reindex", help="embed memories for semantic search (needs the embedding model)").set_defaults(fn=cmd_reindex)
     b = sub.add_parser("backup", help="encrypted backup of your data folder")
     b.add_argument("--out", help="folder for the backup file (default: AURA-backups next to the data folder)")

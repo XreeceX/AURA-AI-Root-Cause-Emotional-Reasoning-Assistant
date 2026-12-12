@@ -34,6 +34,15 @@ class Settings(BaseSettings):
     daily_budget_usd: float = 3.0
     monthly_budget_usd: float = 30.0
 
+    # Local speech-to-text (faster-whisper). Audio never leaves this machine.
+    stt_model: str = "small"  # tiny | base | small | medium | large-v3 ...  (small is ~460 MB)
+    stt_device: str = "cpu"  # cpu | cuda | auto  (cuda needs CUDA 12 libraries)
+    stt_language: str = ""  # e.g. "en"; empty = detect
+
+    # Web lookups (restaurants, jobs) send your SEARCH WORDS to openstreetmap.org / remotive.com /
+    # arbeitnow.com, never your data. Off by default; every lookup is written to the audit log.
+    web_lookups_enabled: bool = False
+
     # Proactive features
     scheduler_enabled: bool = True
     brief_time: str = "07:30"  # local time, HH:MM
@@ -66,6 +75,10 @@ class Settings(BaseSettings):
     @property
     def profile_path(self) -> Path:
         return self.data_dir / "profile" / "me.yaml"
+
+    @property
+    def models_dir(self) -> Path:
+        return self.data_dir.parent / "AURA-models"
 
     @property
     def backup_dir(self) -> Path:

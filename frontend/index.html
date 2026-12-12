@@ -54,6 +54,8 @@
     <form id="form" class="cmd">
       <span class="prompt">&gt;</span>
       <input id="msg" autocomplete="off" placeholder="Give AURA a command…" required>
+      <button type="button" id="mic" class="mic" title="Speak (Ctrl+M). Transcribed on this machine; audio is never stored or sent anywhere.">MIC</button>
+      <label class="secure" id="speakWrap" title="Read replies aloud using an on-device voice"><input type="checkbox" id="speak"><span>SPEAK</span></label>
       <label class="secure" title="Keep this message on the local model only">
         <input type="checkbox" id="local"><span>LOCAL ONLY</span>
       </label>

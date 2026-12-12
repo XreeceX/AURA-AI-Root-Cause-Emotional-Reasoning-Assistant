@@ -18,6 +18,7 @@ from ..core.profile import load_profile, looks_private, private_topics
 from ..models import Approval, Draft
 from . import memory as memory_svc
 from . import jobs as jobs_svc
+from . import lookups
 from . import style as style_svc
 from . import tasks as tasks_svc
 from .calendar import get_calendar
@@ -208,7 +209,30 @@ REGISTRY: Dict[str, Dict[str, Any]] = {
 }
 
 
+def t_search_places(db, a, cloud):
+    return {"places": lookups.search_places(a["query"], a.get("near", ""), int(a.get("limit", 5)))}
+
+
+def t_search_jobs(db, a, cloud):
+    return {"jobs": lookups.search_jobs(a["query"], a.get("location", ""), int(a.get("limit", 5)))}
+
+
+# Tools that contact an outside website. Hidden from the model unless web lookups are enabled.
+WEB_TOOLS = {"search_places", "search_jobs"}
+
 REGISTRY.update({
+    "search_places": {
+        "tier": READ, "fn": t_search_places,
+        "description": "Search OpenStreetMap for places such as restaurants, cafes or venues near a named area. "
+                       "Returns names, addresses and map links only (no ratings or opening hours). Sends only the search words to openstreetmap.org.",
+        "schema": _obj({"query": _S, "near": _S, "limit": _I}, ["query"]),
+    },
+    "search_jobs": {
+        "tier": READ, "fn": t_search_jobs,
+        "description": "Search public job boards (remotive.com, arbeitnow.com) for openings. Returns title, company, location, salary and link. "
+                       "Sends only the search words. Use add_job to save any the user likes.",
+        "schema": _obj({"query": _S, "location": _S, "limit": _I}, ["query"]),
+    },
     "get_style_examples": {
         "tier": READ, "fn": t_get_style_examples,
         "description": "Get the user's writing style guide and similar past messages they wrote. Call this BEFORE drafting any email or message so it sounds like them.",
@@ -262,7 +286,8 @@ REGISTRY.update({
 
 
 def claude_tool_defs():
-    return [{"name": n, "description": t["description"], "input_schema": t["schema"]} for n, t in REGISTRY.items()]
+    return [{"name": n, "description": t["description"], "input_schema": t["schema"]} for n, t in REGISTRY.items()
+            if lookups.enabled() or n not in WEB_TOOLS]
 
 
 def _summarize(db: Session, name: str, args: Dict[str, Any]) -> str:
@@ -284,7 +309,7 @@ def _run(db: Session, name: str, args: Dict[str, Any], cloud: bool) -> Dict[str,
         return REGISTRY[name]["fn"](db, args, cloud)
     except (KeyError, ValueError, TypeError) as e:
         return {"error": f"invalid arguments: {e}"}
-    except RuntimeError as e:  # e.g. no mail account connected
+    except RuntimeError as e:  # e.g. no mail account connected, web lookups off
         return {"error": str(e)}
 
 
@@ -305,7 +330,9 @@ def execute(db: Session, name: str, args: Dict[str, Any], cloud: bool = True) ->
                 "message": "Queued for the user's approval. Do not retry; tell the user it is waiting."}
     result = _run(db, name, args, cloud)
     audit.log("tool", tool=name, tier=tier, ok="error" not in result, args=args)
-    if cloud:  # what goes back to Claude is screened; local callers see everything
+    # What goes back to Claude is screened; local callers see everything. Public web results are not
+    # the user's data, and screening them would hide e.g. a job ad that mentions "visa sponsorship".
+    if cloud and name not in WEB_TOOLS:
         result = sanitize_for_cloud(result, private_topics(load_profile()))
     return result
 

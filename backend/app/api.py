@@ -3,7 +3,7 @@ import json
 import uuid
 from typing import List, Optional
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 from sqlmodel import Session, select
@@ -12,6 +12,7 @@ from .core import audit, killswitch
 from .db import get_db, get_session
 from .models import Draft, Event, Job, Notification, Task
 from .services import ics as ics_svc
+from .services import voice as voice_svc
 from .services import scheduler
 from .services import agent, calendar as calendar_svc, jobs as jobs_svc, memory as memory_svc, style as style_svc, tasks as tasks_svc, tools
 from .services import usage as usage_svc
@@ -42,6 +43,27 @@ def chat(body: ChatIn, db: Session = Depends(get_db)):
     except RuntimeError as e:
         raise HTTPException(502, str(e))
     return out
+
+
+@router.post("/voice/transcribe")
+async def voice_transcribe(request: Request):
+    """Raw audio in (any browser recording format), text out. Runs entirely on this machine."""
+    import asyncio
+
+    try:
+        killswitch.ensure_running()
+    except killswitch.Paused as e:
+        raise HTTPException(423, str(e))
+    length = int(request.headers.get("content-length") or 0)
+    if length > voice_svc.MAX_AUDIO_BYTES:
+        raise HTTPException(413, "audio is too long (limit 10 MB)")
+    audio = await request.body()
+    try:
+        return await asyncio.to_thread(voice_svc.transcribe, audio)
+    except ValueError as e:
+        raise HTTPException(413 if "too long" in str(e) else 422, str(e))
+    except voice_svc.VoiceUnavailable as e:
+        raise HTTPException(503, str(e))
 
 
 @router.post("/chat/stream")

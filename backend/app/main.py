@@ -36,7 +36,7 @@ app.include_router(api_router)
 @app.get("/health")
 def health():
     """Reports which brains are configured. Contains no personal data."""
-    return {"ok": True, **llm_status()}
+    return {"ok": True, **llm_status(), "web_lookups": settings.web_lookups_enabled}
 
 
 # The dashboard is served from this app (same origin), not opened as a file.

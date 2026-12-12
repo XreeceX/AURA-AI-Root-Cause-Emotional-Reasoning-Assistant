@@ -83,5 +83,5 @@ def test_local_request_offers_all_tools_in_ollama_format(db, monkeypatch):
     monkeypatch.setattr(llm, "chat_local", local)
     agent.chat(db, "bank hello", "l7", claude_create=ScriptedClaude())
     offered = {t["function"]["name"] for t in local.requests[0]["tools"]}
-    assert offered == set(tools.REGISTRY)
+    assert offered == set(tools.REGISTRY) - tools.WEB_TOOLS  # web tools stay hidden while lookups are off
     assert local.requests[0]["tools"][0]["type"] == "function"

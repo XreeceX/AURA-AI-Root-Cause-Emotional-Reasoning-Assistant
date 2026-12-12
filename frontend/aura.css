@@ -28,7 +28,7 @@ body{margin:0;color:var(--text);background:var(--bg);font:14px/1.5 var(--sans);o
 .brand{font:700 16px var(--mono);letter-spacing:.35em;color:var(--cyan);text-shadow:0 0 14px rgba(53,224,255,.7);display:flex;align-items:center;gap:12px}
 .dot{width:9px;height:9px;border-radius:50%;background:var(--cyan);box-shadow:0 0 12px var(--cyan);animation:blink 2.4s ease-in-out infinite}
 .sys{font:12px var(--mono);letter-spacing:.12em;color:var(--dim);display:flex;gap:18px}
-.sys .ok{color:var(--green)} .sys .bad{color:var(--red)}
+.sys .ok{color:var(--green)} .sys .bad{color:var(--red)} .sys .warn{color:var(--amber)}
 .clock{font:12px var(--mono);letter-spacing:.1em;color:var(--dim);display:flex;gap:12px;align-items:baseline}
 .clock b{color:var(--cyan);font-size:18px;font-weight:600}
 
@@ -119,6 +119,12 @@ button:disabled{opacity:.4;cursor:default}
 .secure input{appearance:none;width:12px;height:12px;border:1px solid var(--dim);padding:0}
 .secure input:checked{background:var(--green);border-color:var(--green);box-shadow:0 0 10px var(--green)}
 .secure:has(input:checked){color:var(--green)}
+
+/* voice */
+.mic{background:transparent;color:var(--cyan);border:1px solid var(--cyan-d);padding:8px 10px;font:700 11px var(--mono);letter-spacing:.15em;cursor:pointer}
+.mic:hover{border-color:var(--cyan)}
+.mic.on{background:var(--red);border-color:var(--red);color:#1a0004;animation:blink 1s ease-in-out infinite}
+.state.listening{color:var(--green);text-shadow:0 0 10px rgba(61,255,166,.8)}
 
 /* briefing / notifications */
 .note{border-left:2px solid var(--cyan);padding:6px 0 6px 10px;margin-bottom:10px}
