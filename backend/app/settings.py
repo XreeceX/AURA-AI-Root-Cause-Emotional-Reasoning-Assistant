@@ -28,6 +28,7 @@ class Settings(BaseSettings):
     # Local model for the private tier (served by Ollama)
     ollama_url: str = "http://127.0.0.1:11434"
     local_model: str = "qwen3:8b"
+    embed_model: str = "nomic-embed-text"  # local embeddings for semantic memory search
 
     # Spend caps for Claude (USD). Local-model use is free and not counted.
     daily_budget_usd: float = 3.0

@@ -3,7 +3,7 @@ from datetime import datetime
 from typing import Any, Dict, Optional
 
 from sqlalchemy import Column
-from sqlalchemy.types import JSON
+from sqlalchemy.types import JSON, LargeBinary
 from sqlmodel import Field, SQLModel
 
 
@@ -18,6 +18,14 @@ class Memory(SQLModel, table=True):
     sensitivity: str = "normal"  # normal | private (private never goes to a cloud model)
     source: str = "chat"
     created_at: datetime = Field(default_factory=_now)
+
+
+class MemoryEmbedding(SQLModel, table=True):
+    """Unit-length float32 vector for one memory, from the local embedding model."""
+    memory_id: int = Field(primary_key=True, foreign_key="memory.id")
+    model: str
+    dim: int
+    vector: bytes = Field(sa_column=Column(LargeBinary))
 
 
 class Event(SQLModel, table=True):

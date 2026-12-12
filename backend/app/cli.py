@@ -101,6 +101,25 @@ def cmd_restore(args):
           "To use it, point AURA_DATA_DIR at that folder.")
 
 
+def cmd_reindex(_args):
+    from .db import get_session, init_db
+    from .services import embeddings
+
+    init_db()
+    embeddings.reset_cooldown()
+    done = total = 0
+    with get_session() as db:
+        while True:
+            n = embeddings.backfill(db, limit=100)
+            if not n:
+                break
+            done += n
+        if not embeddings.available():
+            print(f"Embedding model `{settings.embed_model}` is not available. Run: ollama pull {settings.embed_model}", file=sys.stderr)
+            return 1
+    print(f"Embedded {done} memories with {settings.embed_model}.")
+
+
 def cmd_usage(_args):
     from .db import get_session, init_db
     from .services import usage
@@ -137,6 +156,7 @@ def main(argv=None):
     si.set_defaults(fn=cmd_style_import)
     sub.add_parser("style-guide", help="write your style guide with the local model").set_defaults(fn=cmd_style_guide)
     sub.add_parser("usage", help="show Claude spend vs caps").set_defaults(fn=cmd_usage)
+    sub.add_parser("reindex", help="embed memories for semantic search (needs the embedding model)").set_defaults(fn=cmd_reindex)
     b = sub.add_parser("backup", help="encrypted backup of your data folder")
     b.add_argument("--out", help="folder for the backup file (default: AURA-backups next to the data folder)")
     b.set_defaults(fn=cmd_backup)

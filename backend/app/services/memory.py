@@ -11,7 +11,8 @@ from sqlmodel import Session, select
 
 from ..core import privacy
 from ..core.profile import load_profile, private_topics
-from ..models import Memory
+from ..models import Memory, MemoryEmbedding
+from . import embeddings
 
 
 def remember(db: Session, content: str, kind: str = "fact", source: str = "chat") -> Memory:
@@ -23,13 +24,35 @@ def remember(db: Session, content: str, kind: str = "fact", source: str = "chat"
     db.add(m)
     db.commit()
     db.refresh(m)
+    embeddings.index_memory(db, m)  # best effort; keyword search works without it
     return m
 
 
+RRF_K = 60  # reciprocal-rank-fusion constant
+
+
 def search(db: Session, query: str, include_private: bool, limit: int = 8) -> List[Memory]:
-    tokens = re.findall(r"\w+", query.lower())
-    if not tokens:
+    """Keyword (FTS) and semantic (local embeddings) results, fused by rank.
+
+    Without an embedding model this is exactly the keyword search.
+    """
+    if not re.findall(r"\w+", query.lower()):
         return recent(db, include_private, limit)
+    keyword = _keyword_search(db, query, include_private, limit)
+    semantic = [m for m, _ in embeddings.semantic_search(db, query, include_private, limit)]
+    if not semantic:
+        return keyword
+    scores: dict = {}
+    by_id = {}
+    for ranking in (keyword, semantic):
+        for rank, m in enumerate(ranking):
+            by_id[m.id] = m
+            scores[m.id] = scores.get(m.id, 0.0) + 1.0 / (RRF_K + rank)
+    return [by_id[i] for i in sorted(scores, key=scores.get, reverse=True)[:limit]]
+
+
+def _keyword_search(db: Session, query: str, include_private: bool, limit: int) -> List[Memory]:
+    tokens = re.findall(r"\w+", query.lower())
     match = " OR ".join(f'"{t}"' for t in tokens)
     sql = (
         "SELECT m.id FROM memory_fts f JOIN memory m ON m.id = f.rowid "
@@ -56,6 +79,9 @@ def forget(db: Session, memory_id: int) -> bool:
     m = db.get(Memory, memory_id)
     if not m:
         return False
+    emb = db.get(MemoryEmbedding, memory_id)
+    if emb:
+        db.delete(emb)
     db.delete(m)
     db.commit()
     return True

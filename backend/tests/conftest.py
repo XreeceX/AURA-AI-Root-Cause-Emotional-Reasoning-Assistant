@@ -12,6 +12,15 @@ def isolated_data(tmp_path, monkeypatch):
     monkeypatch.setattr(settings, "data_dir", tmp_path)
     monkeypatch.setattr(settings, "scheduler_enabled", False)  # tests call tick() directly
     monkeypatch.setattr(settings, "brief_use_model", False)  # never hit the real local model
+    # Embeddings are off by default in tests (as if the model were not installed);
+    # test_semantic.py swaps in a fake embedder.
+    from app.services import embeddings
+
+    def _no_embeddings(_inputs):
+        raise OSError("embeddings disabled in tests")
+
+    monkeypatch.setattr(embeddings, "_post", _no_embeddings)
+    embeddings.reset_cooldown()
     dbmod.reset_engine()
     ensure_profile()
     dbmod.init_db()

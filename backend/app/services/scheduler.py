@@ -18,6 +18,7 @@ from ..db import get_session
 from ..models import Event, Notification, Task
 from ..settings import settings
 from . import brief as brief_svc
+from . import embeddings
 from . import tasks as tasks_svc
 
 
@@ -72,6 +73,8 @@ def tick(db: Session, now: Optional[datetime] = None, chat_local: Optional[Calla
         n = notify(db, "reminder", f"Starting {e.start:%H:%M}", e.title, f"event:{e.id}:{e.start.isoformat()}")
         if n:
             made.append(n)
+
+    embeddings.backfill(db, limit=20)  # catch up on memories saved while the embedding model was unavailable
     return made
 
 

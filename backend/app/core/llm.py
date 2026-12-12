@@ -75,6 +75,7 @@ def status() -> Dict[str, Any]:
             "ollama_running": models is not None,
             "model": settings.local_model,
             "model_pulled": bool(models) and any(m.split(":")[0] == settings.local_model.split(":")[0] for m in models),
+            "embeddings_ready": bool(models) and any(m.split(":")[0] == settings.embed_model.split(":")[0] for m in models),
         },
     }
 
