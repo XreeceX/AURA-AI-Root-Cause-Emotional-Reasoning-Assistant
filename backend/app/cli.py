@@ -8,6 +8,9 @@
     python run.py style-import <folder> learn your writing style (.eml, .mbox, .txt)
     python run.py style-guide           write your style guide (local model)
     python run.py usage                 Claude spend vs caps
+    python run.py backup                encrypted backup of your data folder
+    python run.py verify-backup <file>  check a backup
+    python run.py restore <file> --to <new empty folder>
 """
 import argparse
 import json
@@ -55,6 +58,49 @@ def cmd_style_guide(_args):
     print(f"Saved to {settings.style_guide_path}\n\n{guide}")
 
 
+def _passphrase(confirm: bool) -> str:
+    import getpass
+
+    p = getpass.getpass("Backup passphrase (min 8 chars; there is no recovery if you lose it): ")
+    if confirm and getpass.getpass("Repeat passphrase: ") != p:
+        raise SystemExit("Passphrases did not match.")
+    return p
+
+
+def cmd_backup(args):
+    from .services import backup
+
+    try:
+        out = backup.create(_passphrase(confirm=True), Path(args.out) if args.out else None)
+    except backup.BackupError as e:
+        print(f"Error: {e}", file=sys.stderr)
+        return 1
+    print(f"Encrypted backup written: {out}\nCopy it somewhere else too (another drive, a cloud folder): it is unreadable without your passphrase.")
+
+
+def cmd_verify_backup(args):
+    from .services import backup
+
+    try:
+        info = backup.verify(Path(args.file), _passphrase(confirm=False))
+    except backup.BackupError as e:
+        print(f"Error: {e}", file=sys.stderr)
+        return 1
+    print(f"OK: {len(info['files'])} files, {info['bytes']:,} bytes\n  " + "\n  ".join(info["files"]))
+
+
+def cmd_restore(args):
+    from .services import backup
+
+    try:
+        info = backup.restore(Path(args.file), _passphrase(confirm=False), Path(args.to))
+    except backup.BackupError as e:
+        print(f"Error: {e}", file=sys.stderr)
+        return 1
+    print(f"Restored {len(info['files'])} files to {args.to} (databases checked: {', '.join(info['databases_checked']) or 'none'}).\n"
+          "To use it, point AURA_DATA_DIR at that folder.")
+
+
 def cmd_usage(_args):
     from .db import get_session, init_db
     from .services import usage
@@ -91,6 +137,16 @@ def main(argv=None):
     si.set_defaults(fn=cmd_style_import)
     sub.add_parser("style-guide", help="write your style guide with the local model").set_defaults(fn=cmd_style_guide)
     sub.add_parser("usage", help="show Claude spend vs caps").set_defaults(fn=cmd_usage)
+    b = sub.add_parser("backup", help="encrypted backup of your data folder")
+    b.add_argument("--out", help="folder for the backup file (default: AURA-backups next to the data folder)")
+    b.set_defaults(fn=cmd_backup)
+    vb = sub.add_parser("verify-backup", help="check a backup file and list its contents")
+    vb.add_argument("file")
+    vb.set_defaults(fn=cmd_verify_backup)
+    rs = sub.add_parser("restore", help="restore a backup into a new, empty folder")
+    rs.add_argument("file")
+    rs.add_argument("--to", required=True)
+    rs.set_defaults(fn=cmd_restore)
     a = sub.add_parser("ask")
     a.add_argument("--dry-run", action="store_true")
     a.add_argument("--local", action="store_true")

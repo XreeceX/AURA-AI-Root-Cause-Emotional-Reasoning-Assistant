@@ -67,6 +67,10 @@ class Settings(BaseSettings):
         return self.data_dir / "profile" / "me.yaml"
 
     @property
+    def backup_dir(self) -> Path:
+        return self.data_dir.parent / "AURA-backups"
+
+    @property
     def paused_path(self) -> Path:
         return self.data_dir / "PAUSED"
 
