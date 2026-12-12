@@ -16,7 +16,9 @@ from sqlmodel import Session, select
 from ..core import audit, killswitch
 from ..models import Approval, Draft
 from . import memory as memory_svc
+from . import jobs as jobs_svc
 from . import style as style_svc
+from . import tasks as tasks_svc
 from .calendar import get_calendar
 from .mail import get_mail
 
@@ -98,6 +100,42 @@ def t_send_draft(db, a, cloud):
     return {"sent": True, **result}
 
 
+def _task(t) -> Dict[str, Any]:
+    return {"id": t.id, "title": t.title, "due": t.due.isoformat() if t.due else None, "done": t.done}
+
+
+def _job(j) -> Dict[str, Any]:
+    return {"id": j.id, "company": j.company, "role": j.role, "location": j.location, "status": j.status,
+            "fit_score": j.fit_score, "url": j.url, "notes": j.notes}
+
+
+def t_add_task(db, a, cloud):
+    due = _dt(a["due"]) if a.get("due") else None
+    return {"created": _task(tasks_svc.add(db, a["title"], due))}
+
+
+def t_list_tasks(db, a, cloud):
+    return {"tasks": [_task(t) for t in tasks_svc.list_open(db)]}
+
+
+def t_complete_task(db, a, cloud):
+    t = tasks_svc.complete(db, int(a["task_id"]))
+    return {"completed": _task(t)} if t else {"error": "task not found"}
+
+
+def t_add_job(db, a, cloud):
+    return {"saved": _job(jobs_svc.add(db, a["company"], a["role"], a.get("location", ""), a.get("url", ""), a.get("notes", "")))}
+
+
+def t_list_jobs(db, a, cloud):
+    return {"jobs": [_job(j) for j in jobs_svc.list_jobs(db, a.get("status"))]}
+
+
+def t_update_job(db, a, cloud):
+    j = jobs_svc.update(db, int(a["job_id"]), a.get("status"), a.get("notes"))
+    return {"updated": _job(j)} if j else {"error": "job not found"}
+
+
 def _obj(props: Dict[str, Any], required):
     return {"type": "object", "properties": props, "required": required, "additionalProperties": False}
 
@@ -154,6 +192,40 @@ REGISTRY.update({
         "tier": CONFIRM, "fn": t_send_draft,
         "description": "Send a saved draft. Requires the user's approval.",
         "schema": _obj({"draft_id": _I}, ["draft_id"]),
+    },
+})
+
+
+REGISTRY.update({
+    "add_task": {
+        "tier": REVERSIBLE, "fn": t_add_task,
+        "description": "Add a task or reminder for the user. `due` is optional ISO 8601 local time.",
+        "schema": _obj({"title": _S, "due": _S}, ["title"]),
+    },
+    "list_tasks": {
+        "tier": READ, "fn": t_list_tasks,
+        "description": "List the user's open tasks and reminders, soonest due first.",
+        "schema": _obj({}, []),
+    },
+    "complete_task": {
+        "tier": REVERSIBLE, "fn": t_complete_task,
+        "description": "Mark a task as done.",
+        "schema": _obj({"task_id": _I}, ["task_id"]),
+    },
+    "add_job": {
+        "tier": REVERSIBLE, "fn": t_add_job,
+        "description": "Save a job opportunity to the user's job tracker. A fit score against their profile is computed.",
+        "schema": _obj({"company": _S, "role": _S, "location": _S, "url": _S, "notes": _S}, ["company", "role"]),
+    },
+    "list_jobs": {
+        "tier": READ, "fn": t_list_jobs,
+        "description": "List tracked jobs, best fit first. Optional status filter: saved, applied, interview, offer, rejected, withdrawn.",
+        "schema": _obj({"status": _S}, []),
+    },
+    "update_job": {
+        "tier": REVERSIBLE, "fn": t_update_job,
+        "description": "Update a tracked job's status and/or notes.",
+        "schema": _obj({"job_id": _I, "status": _S, "notes": _S}, ["job_id"]),
     },
 })
 

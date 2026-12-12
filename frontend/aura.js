@@ -294,6 +294,49 @@
   }
   $('auditBtn').onclick = loadAudit;
 
+  // ------------------------------------------------------------ tasks
+  async function loadTasks() {
+    const items = await api('/tasks');
+    const ul = $('tasks');
+    ul.replaceChildren();
+    const now = Date.now();
+    items.forEach((t) => {
+      const li = el('li');
+      if (t.due && new Date(t.due).getTime() < now) li.classList.add('due');
+      const done = el('button', '○', 'x');
+      done.title = 'Mark done';
+      done.onclick = async () => { await api(`/tasks/${t.id}/complete`, { method: 'POST' }); loadTasks(); };
+      const label = el('span', t.title);
+      li.append(done, label);
+      if (t.due) li.appendChild(el('span', new Date(t.due).toLocaleString([], { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false }).toUpperCase(), 'when'));
+      ul.appendChild(li);
+    });
+    if (!items.length) ul.appendChild(el('li', 'NOTHING OPEN', 'empty'));
+  }
+  $('taskForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const t = $('taskText').value.trim();
+    if (!t) return;
+    $('taskText').value = '';
+    await api('/tasks', { method: 'POST', body: JSON.stringify({ title: t }) });
+    loadTasks();
+  });
+
+  // ------------------------------------------------------------ jobs
+  async function loadJobs() {
+    const items = (await api('/jobs')).filter((j) => !['rejected', 'withdrawn'].includes(j.status)).slice(0, 8);
+    const ul = $('jobs');
+    ul.replaceChildren();
+    items.forEach((j) => {
+      const li = el('li');
+      const left = el('span', `${j.role} · ${j.company}`);
+      left.appendChild(el('span', `${j.fit_score}%`, 'fit ' + (j.fit_score >= 60 ? '' : j.fit_score >= 30 ? 'mid' : 'low')));
+      li.append(left, el('span', j.status, 'st'));
+      ul.appendChild(li);
+    });
+    if (!items.length) ul.appendChild(el('li', 'NO JOBS TRACKED', 'empty'));
+  }
+
   // ------------------------------------------------------------ spend + kill switch
   async function loadUsage() {
     const u = await api('/usage');
@@ -361,6 +404,8 @@
 
   function refreshAll() {
     loadUsage().catch(() => {});
+    loadTasks().catch(() => {});
+    loadJobs().catch(() => {});
     loadDrafts().catch(() => {});
     loadApprovals().catch(() => {});
     loadMemory().catch(() => {});

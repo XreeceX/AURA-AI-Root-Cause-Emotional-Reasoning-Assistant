@@ -10,7 +10,7 @@ from sqlmodel import Session, select
 from .core import audit, killswitch
 from .db import get_db
 from .models import Draft
-from .services import agent, calendar as calendar_svc, memory as memory_svc, style as style_svc, tools
+from .services import agent, calendar as calendar_svc, jobs as jobs_svc, memory as memory_svc, style as style_svc, tasks as tasks_svc, tools
 from .services import usage as usage_svc
 from .settings import settings
 
@@ -107,6 +107,73 @@ def draft_send(draft_id: int, db: Session = Depends(get_db)):
     if "error" in out:
         raise HTTPException(423, out["error"])
     return out
+
+
+# ---- tasks and jobs ----
+
+class TaskIn(BaseModel):
+    title: str = Field(min_length=1, max_length=300)
+    due: Optional[str] = None
+
+
+class JobIn(BaseModel):
+    company: str = Field(min_length=1, max_length=200)
+    role: str = Field(min_length=1, max_length=200)
+    location: str = ""
+    url: str = ""
+    notes: str = ""
+
+
+class JobUpdate(BaseModel):
+    status: Optional[str] = None
+    notes: Optional[str] = None
+
+
+@router.get("/tasks")
+def tasks_list(db: Session = Depends(get_db)):
+    return tasks_svc.list_open(db)
+
+
+@router.post("/tasks")
+def tasks_add(body: TaskIn, db: Session = Depends(get_db)):
+    from datetime import datetime
+
+    try:
+        return tasks_svc.add(db, body.title, datetime.fromisoformat(body.due) if body.due else None)
+    except ValueError as e:
+        raise HTTPException(422, str(e))
+
+
+@router.post("/tasks/{task_id}/complete")
+def tasks_complete(task_id: int, db: Session = Depends(get_db)):
+    t = tasks_svc.complete(db, task_id)
+    if not t:
+        raise HTTPException(404, "task not found")
+    return t
+
+
+@router.get("/jobs")
+def jobs_list(status: Optional[str] = None, db: Session = Depends(get_db)):
+    return jobs_svc.list_jobs(db, status)
+
+
+@router.post("/jobs")
+def jobs_add(body: JobIn, db: Session = Depends(get_db)):
+    try:
+        return jobs_svc.add(db, body.company, body.role, body.location, body.url, body.notes)
+    except ValueError as e:
+        raise HTTPException(422, str(e))
+
+
+@router.put("/jobs/{job_id}")
+def jobs_update(job_id: int, body: JobUpdate, db: Session = Depends(get_db)):
+    try:
+        j = jobs_svc.update(db, job_id, body.status, body.notes)
+    except ValueError as e:
+        raise HTTPException(422, str(e))
+    if not j:
+        raise HTTPException(404, "job not found")
+    return j
 
 
 @router.get("/style")

@@ -25,6 +25,11 @@
       <h2>Schedule <i>next 7 days</i></h2>
       <ul id="events" class="list"></ul>
     </article>
+    <article class="panel">
+      <h2>Tasks <i>open</i></h2>
+      <form id="taskForm" class="mini"><input id="taskText" placeholder="add a task or reminder" autocomplete="off"><button aria-label="Add task">+</button></form>
+      <ul id="tasks" class="list"></ul>
+    </article>
     <article class="panel grow">
       <h2>Memory <i>long-term</i></h2>
       <form id="memForm" class="mini"><input id="memText" placeholder="store a memory" autocomplete="off"><button aria-label="Add memory">+</button></form>
@@ -56,6 +61,10 @@
     <article class="panel">
       <h2>Drafts <i>not sent</i> <b id="drCount" class="badge">0</b></h2>
       <div id="drafts" class="empty">NO DRAFTS</div>
+    </article>
+    <article class="panel">
+      <h2>Jobs <i>best fit first</i></h2>
+      <ul id="jobs" class="list"></ul>
     </article>
     <article class="panel grow">
       <h2>Transmissions <i>sent to Claude</i> <button id="auditBtn" class="link" type="button">refresh</button></h2>

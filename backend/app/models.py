@@ -40,6 +40,28 @@ class Approval(SQLModel, table=True):
     decided_at: Optional[datetime] = None
 
 
+class Task(SQLModel, table=True):
+    id: Optional[int] = Field(default=None, primary_key=True)
+    title: str
+    due: Optional[datetime] = None
+    done: bool = False
+    created_at: datetime = Field(default_factory=_now)
+    completed_at: Optional[datetime] = None
+
+
+class Job(SQLModel, table=True):
+    id: Optional[int] = Field(default=None, primary_key=True)
+    company: str
+    role: str
+    location: str = ""
+    url: str = ""
+    status: str = "saved"  # saved | applied | interview | offer | rejected | withdrawn
+    notes: str = ""
+    fit_score: int = 0  # 0-100, how well it matches your profile
+    created_at: datetime = Field(default_factory=_now)
+    updated_at: datetime = Field(default_factory=_now)
+
+
 class UsageRecord(SQLModel, table=True):
     id: Optional[int] = Field(default=None, primary_key=True)
     ts: datetime = Field(default_factory=_now, index=True)

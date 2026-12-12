@@ -34,7 +34,13 @@ body{margin:0;color:var(--text);background:var(--bg);font:14px/1.5 var(--sans);o
 
 /* layout */
 .hud{display:grid;grid-template-columns:minmax(260px,1fr) minmax(420px,1.5fr) minmax(260px,1fr);gap:20px;height:calc(100vh - 52px);padding:18px 24px 20px}
-.col{display:flex;flex-direction:column;gap:16px;min-height:0}
+.col{display:flex;flex-direction:column;gap:16px;min-height:0;overflow-y:auto;padding-right:2px}
+.col>.panel{flex-shrink:0}
+.list .done{text-decoration:line-through;color:var(--dim)}
+.fit{font:11px var(--mono);color:var(--green);margin-left:8px}
+.fit.mid{color:var(--amber)} .fit.low{color:var(--dim)}
+.st{font:10px var(--mono);letter-spacing:.1em;color:var(--cyan-d);text-transform:uppercase}
+.list li.due{color:var(--amber)}
 .center{display:flex;flex-direction:column;align-items:center;min-height:0}
 
 /* panels with cut corners + bracket accents */
