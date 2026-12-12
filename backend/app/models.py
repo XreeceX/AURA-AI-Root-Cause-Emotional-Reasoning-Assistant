@@ -62,6 +62,16 @@ class Job(SQLModel, table=True):
     updated_at: datetime = Field(default_factory=_now)
 
 
+class Notification(SQLModel, table=True):
+    id: Optional[int] = Field(default=None, primary_key=True)
+    kind: str  # brief | reminder | alert
+    title: str
+    body: str = ""
+    dedupe_key: str = Field(default="", index=True)  # stops the scheduler creating the same one twice
+    read: bool = False
+    created_at: datetime = Field(default_factory=_now)
+
+
 class UsageRecord(SQLModel, table=True):
     id: Optional[int] = Field(default=None, primary_key=True)
     ts: datetime = Field(default_factory=_now, index=True)

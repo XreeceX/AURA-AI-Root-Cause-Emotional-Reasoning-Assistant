@@ -294,6 +294,33 @@
   }
   $('auditBtn').onclick = loadAudit;
 
+  // ------------------------------------------------------------ briefing + reminders
+  async function loadNotes() {
+    const items = await api('/notifications');
+    const box = $('notes');
+    box.replaceChildren();
+    if (!items.length) { box.className = 'empty'; box.textContent = 'NOTHING NEW'; return; }
+    box.className = '';
+    items.forEach((n) => {
+      const card = el('div', undefined, 'note ' + n.kind);
+      const head = el('div', undefined, 'nt');
+      const dismiss = el('button', 'DISMISS');
+      dismiss.onclick = async () => { await api(`/notifications/${n.id}/read`, { method: 'POST' }); loadNotes(); };
+      head.append(el('span', n.title.toUpperCase()), dismiss);
+      card.appendChild(head);
+      if (n.body) card.appendChild(el('div', n.body, 'nb'));
+      box.appendChild(card);
+    });
+  }
+  $('briefBtn').onclick = async () => {
+    $('briefBtn').disabled = true;
+    orb.set('thinking');
+    try { await api('/brief', { method: 'POST' }); } catch (e) { alert(e.message); }
+    $('briefBtn').disabled = false;
+    orb.set('idle');
+    loadNotes();
+  };
+
   // ------------------------------------------------------------ tasks
   async function loadTasks() {
     const items = await api('/tasks');
@@ -404,6 +431,7 @@
 
   function refreshAll() {
     loadUsage().catch(() => {});
+    loadNotes().catch(() => {});
     loadTasks().catch(() => {});
     loadJobs().catch(() => {});
     loadDrafts().catch(() => {});
@@ -416,5 +444,6 @@
   orb.set('idle');
   loadStatus();
   refreshAll();
+  setInterval(() => { loadNotes().catch(() => {}); loadUsage().catch(() => {}); }, 30000);  // pick up scheduler output
   $('msg').focus();
 })();

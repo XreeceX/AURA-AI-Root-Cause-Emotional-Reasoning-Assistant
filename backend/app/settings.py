@@ -33,6 +33,12 @@ class Settings(BaseSettings):
     daily_budget_usd: float = 3.0
     monthly_budget_usd: float = 30.0
 
+    # Proactive features
+    scheduler_enabled: bool = True
+    brief_time: str = "07:30"  # local time, HH:MM
+    brief_use_model: bool = True  # polish the brief with the local model (falls back to plain text)
+    reminder_lead_minutes: int = 15
+
     # API server: localhost only
     host: str = "127.0.0.1"
     port: int = 8000

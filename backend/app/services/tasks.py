@@ -35,11 +35,11 @@ def complete(db: Session, task_id: int) -> Optional[Task]:
     return t
 
 
-def due_within(db: Session, hours: int = 24) -> List[Task]:
-    limit = datetime.now() + timedelta(hours=hours)
+def due_within(db: Session, hours: int = 24, now: Optional[datetime] = None) -> List[Task]:
+    limit = (now or datetime.now()) + timedelta(hours=hours)
     return [t for t in list_open(db) if t.due and t.due <= limit]
 
 
-def overdue(db: Session) -> List[Task]:
-    now = datetime.now()
+def overdue(db: Session, now: Optional[datetime] = None) -> List[Task]:
+    now = now or datetime.now()
     return [t for t in list_open(db) if t.due and t.due < now]

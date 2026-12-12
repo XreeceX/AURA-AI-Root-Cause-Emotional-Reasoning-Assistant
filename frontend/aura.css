@@ -116,6 +116,15 @@ button:disabled{opacity:.4;cursor:default}
 .secure input:checked{background:var(--green);border-color:var(--green);box-shadow:0 0 10px var(--green)}
 .secure:has(input:checked){color:var(--green)}
 
+/* briefing / notifications */
+.note{border-left:2px solid var(--cyan);padding:6px 0 6px 10px;margin-bottom:10px}
+.note.reminder{border-left-color:var(--amber)}
+.note .nt{font:600 11px var(--mono);letter-spacing:.14em;color:var(--cyan);display:flex;justify-content:space-between;gap:8px}
+.note.reminder .nt{color:var(--amber)}
+.note .nb{white-space:pre-wrap;font-size:13px;color:#b9d6df;max-height:180px;overflow:auto;margin-top:4px}
+.note button{background:none;border:0;color:var(--dim);font:10px var(--mono);letter-spacing:.12em;cursor:pointer;padding:0}
+.note button:hover{color:var(--cyan)}
+
 /* spend + kill switch */
 .ctl{display:flex;align-items:center;gap:14px}
 .chip{font:12px var(--mono);letter-spacing:.1em;color:var(--dim);padding:3px 10px;border:1px solid var(--line)}

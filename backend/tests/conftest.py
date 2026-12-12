@@ -10,6 +10,8 @@ from app.settings import settings
 def isolated_data(tmp_path, monkeypatch):
     """Every test gets its own data folder, database and profile."""
     monkeypatch.setattr(settings, "data_dir", tmp_path)
+    monkeypatch.setattr(settings, "scheduler_enabled", False)  # tests call tick() directly
+    monkeypatch.setattr(settings, "brief_use_model", False)  # never hit the real local model
     dbmod.reset_engine()
     ensure_profile()
     dbmod.init_db()

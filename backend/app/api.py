@@ -9,7 +9,8 @@ from sqlmodel import Session, select
 
 from .core import audit, killswitch
 from .db import get_db
-from .models import Draft
+from .models import Draft, Notification
+from .services import scheduler
 from .services import agent, calendar as calendar_svc, jobs as jobs_svc, memory as memory_svc, style as style_svc, tasks as tasks_svc, tools
 from .services import usage as usage_svc
 from .settings import settings
@@ -107,6 +108,31 @@ def draft_send(draft_id: int, db: Session = Depends(get_db)):
     if "error" in out:
         raise HTTPException(423, out["error"])
     return out
+
+
+# ---- notifications and briefing ----
+
+@router.get("/notifications")
+def notifications(db: Session = Depends(get_db)):
+    return list(db.exec(select(Notification).where(Notification.read == False)  # noqa: E712
+                        .order_by(Notification.id.desc()).limit(20)).all())
+
+
+@router.post("/notifications/{notification_id}/read")
+def notification_read(notification_id: int, db: Session = Depends(get_db)):
+    if not scheduler.mark_read(db, notification_id):
+        raise HTTPException(404, "not found")
+    return {"read": True}
+
+
+@router.post("/brief")
+def brief_now(db: Session = Depends(get_db)):
+    """Generate a briefing right now (local only; never calls Claude)."""
+    try:
+        killswitch.ensure_running()
+    except killswitch.Paused as e:
+        raise HTTPException(423, str(e))
+    return scheduler.make_brief(db, force=True)
 
 
 # ---- tasks and jobs ----

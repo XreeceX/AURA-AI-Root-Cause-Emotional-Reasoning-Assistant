@@ -8,13 +8,16 @@ from . import security
 from .api import router as api_router
 from .core.llm import status as llm_status
 from .db import init_db
+from .services import scheduler
 from .settings import REPO_ROOT, settings
 
 
 @asynccontextmanager
 async def lifespan(_app):
     init_db()
+    scheduler.start()
     yield
+    scheduler.stop()
 
 
 app = FastAPI(title="AURA", lifespan=lifespan)
