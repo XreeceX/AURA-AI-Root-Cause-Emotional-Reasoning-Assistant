@@ -145,14 +145,21 @@ def call_claude(request: Dict[str, Any]) -> str:
     return "".join(b.text for b in response.content if b.type == "text").strip()
 
 
-def call_local(request: Dict[str, Any]) -> str:
+def chat_local(request: Dict[str, Any]) -> Dict[str, Any]:
+    """One Ollama chat call. Returns the full assistant message (content and any tool_calls)."""
     data = json.dumps(request).encode("utf-8")
     req = urllib.request.Request(f"{settings.ollama_url}/api/chat", data=data, headers={"Content-Type": "application/json"})
     try:
         with urllib.request.urlopen(req, timeout=300) as r:
-            return json.load(r)["message"]["content"].strip()
+            return json.load(r)["message"]
     except (urllib.error.URLError, OSError) as e:
         raise RuntimeError(f"Local model unavailable ({e}). Is Ollama running with `{settings.local_model}` pulled?")
+    except (KeyError, ValueError) as e:
+        raise RuntimeError(f"Local model returned an unexpected reply ({e}).")
+
+
+def call_local(request: Dict[str, Any]) -> str:
+    return (chat_local(request).get("content") or "").strip()
 
 
 # ---------- entry point ----------

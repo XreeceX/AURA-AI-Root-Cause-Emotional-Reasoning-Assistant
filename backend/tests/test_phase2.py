@@ -45,7 +45,7 @@ def test_budget_blocks_claude_but_not_local(db, monkeypatch):
     with pytest.raises(usage.BudgetExceeded):
         agent.chat(db, "Plan my Saturday", "b1", claude_create=claude)
     assert claude.requests == []
-    monkeypatch.setattr(llm, "call_local", lambda r: "local ok")
+    monkeypatch.setattr(llm, "chat_local", lambda r: {"content": "local ok"})
     assert agent.chat(db, "Plan my Saturday", "b1", claude_create=claude, force_local=True)["reply"] == "local ok"
 
 

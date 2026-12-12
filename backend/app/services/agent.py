@@ -87,14 +87,47 @@ def _claude_reply(db, profile, text, history, claude_create):
     return "(Stopped after too many steps without finishing.)", calls, pending
 
 
-def _local_reply(db, profile, text, history):
+def _local_tool_defs():
+    return [{"type": "function", "function": {"name": t["name"], "description": t["description"], "parameters": t["input_schema"]}}
+            for t in tools.claude_tool_defs()]
+
+
+def _local_reply(db, profile, text, history, chat_local=None):
+    """Private route: the local model may use the same tools, under the same tiers and approvals.
+    Private memory is visible here because nothing leaves the machine."""
+    chat_local = chat_local or llm.chat_local
     hits = memory_svc.search(db, text, include_private=True, limit=6)
     request = llm.build_local_request(text, profile)
     context = "\n".join(f"- {m.text}" for m in hits) or "(nothing relevant)"
-    request["messages"][0]["content"] += f"\n\nCurrent local time: {datetime.now():%A %Y-%m-%d %H:%M}.\nRelevant memories:\n{context}"
-    request["messages"] = [request["messages"][0]] + history + [{"role": "user", "content": text}]
-    audit.log("local_request", model=request["model"])
-    return llm.call_local(request)
+    request["messages"][0]["content"] += (
+        f"\n\nCurrent local time: {datetime.now():%A %Y-%m-%d %H:%M}.\n{AGENT_RULES}\nRelevant memories:\n{context}")
+    messages = [request["messages"][0]] + history + [{"role": "user", "content": text}]
+    request["messages"] = messages
+    request["tools"] = _local_tool_defs()
+    calls, pending = [], []
+
+    for _ in range(MAX_STEPS):
+        killswitch.ensure_running()
+        audit.log("local_request", model=request["model"])
+        msg = chat_local(request)
+        tool_calls = msg.get("tool_calls") or []
+        if not tool_calls:
+            return (msg.get("content") or "").strip(), calls, pending
+        messages.append({"role": "assistant", "content": msg.get("content") or "", "tool_calls": tool_calls})
+        for tc in tool_calls:
+            fn = tc.get("function") or {}
+            name, args = fn.get("name", ""), fn.get("arguments") or {}
+            if isinstance(args, str):  # some models return JSON text
+                try:
+                    args = json.loads(args)
+                except ValueError:
+                    args = {}
+            out = tools.execute(db, name, dict(args), cloud=False)
+            calls.append({"tool": name, "args": dict(args)})
+            if out.get("status") == "pending_approval":
+                pending.append(out["approval_id"])
+            messages.append({"role": "tool", "tool_name": name, "content": json.dumps(out)})
+    return "(Stopped after too many steps without finishing.)", calls, pending
 
 
 def chat(db: Session, text: str, session_id: str, claude_create: Optional[Callable] = None,
@@ -114,7 +147,7 @@ def chat(db: Session, text: str, session_id: str, claude_create: Optional[Callab
     if cloud:
         reply, calls, pending = _claude_reply(db, profile, decision.text, history, claude_create or llm.create_claude_message)
     else:
-        reply = _local_reply(db, profile, text, history)
+        reply, calls, pending = _local_reply(db, profile, text, history)
 
     db.add(ChatMessage(session_id=session_id, role="assistant", text=reply,
                        cloud_text=reply if cloud else None, route=route))

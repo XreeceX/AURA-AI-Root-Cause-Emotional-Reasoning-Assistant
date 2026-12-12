@@ -109,14 +109,14 @@ def test_agent_surfaces_pending_approval(db):
 
 def test_private_message_never_reaches_claude(db, monkeypatch):
     claude = ScriptedClaude()
-    monkeypatch.setattr(llm, "call_local", lambda req: "local answer")
+    monkeypatch.setattr(llm, "chat_local", lambda req: {"content": "local answer"})
     out = agent.chat(db, "Help me with my bank statement", "s3", claude_create=claude)
     assert out["route"] == "local" and out["reply"] == "local answer"
     assert claude.requests == []
 
 
 def test_private_turns_are_not_replayed_to_claude(db, monkeypatch):
-    monkeypatch.setattr(llm, "call_local", lambda req: "secret local answer")
+    monkeypatch.setattr(llm, "chat_local", lambda req: {"content": "secret local answer"})
     agent.chat(db, "Question about my bank balance", "s4", claude_create=ScriptedClaude())
     claude = ScriptedClaude(text_resp("ok"))
     agent.chat(db, "Plan my Saturday", "s4", claude_create=claude)
