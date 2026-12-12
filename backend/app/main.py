@@ -4,9 +4,12 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
+from . import security
+from .api import router as api_router
 from .core.llm import status as llm_status
 from .db import init_db
 from .settings import REPO_ROOT, settings
+
 
 @asynccontextmanager
 async def lifespan(_app):
@@ -19,10 +22,12 @@ app = FastAPI(title="AURA", lifespan=lifespan)
 # Only pages served from this machine may call the API.
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[f"http://127.0.0.1:{settings.port}", f"http://localhost:{settings.port}"],
-    allow_methods=["GET", "POST"],
-    allow_headers=["*"],
+    allow_origins=sorted(settings.allowed_origins),
+    allow_methods=["GET", "POST", "DELETE"],
+    allow_headers=["content-type"],
 )
+security.install(app)
+app.include_router(api_router)
 
 
 @app.get("/health")

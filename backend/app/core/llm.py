@@ -50,7 +50,7 @@ def _claude_credentials() -> str:
     if os.environ.get("ANTHROPIC_AUTH_TOKEN"):
         return "auth token (env)"
     if (Path.home() / ".config" / "anthropic").exists():
-        return "ant auth login profile"
+        return "ant sign-in profile"
     return "none"
 
 
@@ -114,25 +114,34 @@ def build_local_request(text: str, profile: Dict[str, Any]) -> Dict[str, Any]:
 
 # ---------- calls ----------
 
-def call_claude(request: Dict[str, Any]) -> str:
+def create_claude_message(request: Dict[str, Any]):
+    """Single Claude call. Returns the raw response; maps SDK errors to RuntimeError."""
     import anthropic
 
     key = settings.anthropic_api_key.strip()
-    # An empty .env slot must not override an `ant auth login` profile.
+    # An empty .env slot must not override another credential source.
     client = anthropic.Anthropic(api_key=key) if key else anthropic.Anthropic()
     try:
-        response = client.beta.messages.create(**request)
+        return client.beta.messages.create(**request)
     except anthropic.AuthenticationError:
-        raise RuntimeError("Claude sign-in missing or invalid: run `ant auth login` (or set ANTHROPIC_API_KEY).")
+        raise RuntimeError("Claude sign-in missing or invalid: set ANTHROPIC_API_KEY in X:\\AURA\\.env.")
     except anthropic.RateLimitError:
         raise RuntimeError("Claude rate limit reached after retries. Try again shortly.")
     except anthropic.APIStatusError as e:
         raise RuntimeError(f"Claude API error {e.status_code}: {e.message}")
     except anthropic.APIConnectionError:
         raise RuntimeError("Could not reach the Claude API. Check the internet connection.")
+
+
+def refusal_text(response) -> str:
+    category = getattr(response.stop_details, "category", None) if response.stop_details else None
+    return f"(Claude declined this request{f': {category}' if category else ''}.)"
+
+
+def call_claude(request: Dict[str, Any]) -> str:
+    response = create_claude_message(request)
     if response.stop_reason == "refusal":
-        category = getattr(response.stop_details, "category", None) if response.stop_details else None
-        return f"(Claude declined this request{f': {category}' if category else ''}.)"
+        return refusal_text(response)
     return "".join(b.text for b in response.content if b.type == "text").strip()
 
 

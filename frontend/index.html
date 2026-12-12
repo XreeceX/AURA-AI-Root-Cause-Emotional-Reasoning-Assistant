@@ -5,39 +5,43 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>AURA</title>
 <link rel="stylesheet" href="aura.css">
-<style>
-:root{--bg:#0a0a0a;--card:rgba(20,20,22,.74);--muted:#2a2a2e;--text:#ececee;--dim:#a7a7ac;--ok:#2aa772;--bad:#e86868}
-*{box-sizing:border-box}
-body{margin:0;color:var(--text);background:var(--bg);font-family:system-ui,"Segoe UI",Arial}
-.container{max-width:760px;margin:48px auto;padding:0 20px}
-h1{margin:0;font-weight:900}
-.subtitle{color:var(--dim);margin:6px 0 24px;font-size:14px}
-.card{background:var(--card);border:1px solid var(--muted);border-radius:14px;padding:18px 20px;margin-bottom:14px}
-.row{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--muted)}
-.row:last-child{border-bottom:0}
-.ok{color:var(--ok)}.bad{color:var(--bad)}
-.dim{color:var(--dim);font-size:13px}
-</style>
 </head>
 <body>
-<main class="container">
+<header class="top">
   <h1>AURA</h1>
-  <p class="subtitle">Personal assistant. Phase 0: foundations. Chat arrives in Phase 1.</p>
-  <section class="card" id="status"><p class="dim">Checking…</p></section>
-  <p class="dim">Use the command line for now: <code>python run.py ask "..."</code></p>
+  <div id="status" class="dim">checking…</div>
+</header>
+
+<main class="grid">
+  <section class="panel chat">
+    <div id="log" class="log" aria-live="polite"></div>
+    <form id="form" class="composer">
+      <input id="msg" autocomplete="off" placeholder="Ask AURA…  e.g. “Add gym tomorrow 6pm for an hour”" required>
+      <label class="dim"><input type="checkbox" id="local"> local only</label>
+      <button type="submit" id="send">Send</button>
+    </form>
+  </section>
+
+  <aside class="side">
+    <section class="panel">
+      <h2>Needs your approval <span id="apCount" class="badge">0</span></h2>
+      <div id="approvals" class="dim">Nothing waiting.</div>
+    </section>
+    <section class="panel">
+      <h2>Memory</h2>
+      <form id="memForm" class="mini"><input id="memText" placeholder="Add a memory…"><button>Add</button></form>
+      <ul id="memory" class="list"></ul>
+    </section>
+    <section class="panel">
+      <h2>Next 7 days</h2>
+      <ul id="events" class="list"></ul>
+    </section>
+    <section class="panel">
+      <h2>Sent to Claude <button id="auditBtn" class="link">refresh</button></h2>
+      <ul id="audit" class="list dim"></ul>
+    </section>
+  </aside>
 </main>
-<script>
-const mark = (ok, yes, no) => `<span class="${ok ? 'ok' : 'bad'}">${ok ? yes : no}</span>`;
-fetch('/health').then(r => r.json()).then(s => {
-  const c = s.claude, l = s.local;
-  document.getElementById('status').innerHTML = `
-    <div class="row"><span>Claude SDK</span>${mark(c.sdk_installed, 'installed', 'missing')}</div>
-    <div class="row"><span>Claude sign-in</span>${mark(c.credentials !== 'none', c.credentials, 'not signed in')}</div>
-    <div class="row"><span>Ollama (local brain)</span>${mark(l.ollama_running, 'running', 'not running')}</div>
-    <div class="row"><span>Local model ${l.model}</span>${mark(l.model_pulled, 'ready', 'not downloaded')}</div>`;
-}).catch(() => {
-  document.getElementById('status').innerHTML = '<p class="bad">Server not reachable.</p>';
-});
-</script>
+<script src="aura.js"></script>
 </body>
 </html>

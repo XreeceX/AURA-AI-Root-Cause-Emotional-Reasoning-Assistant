@@ -41,6 +41,14 @@ class Settings(BaseSettings):
     telegram_bot_token: str = Field(default="", validation_alias="TELEGRAM_BOT_TOKEN")
 
     @property
+    def allowed_hosts(self):
+        return {"127.0.0.1", "localhost", "::1"}
+
+    @property
+    def allowed_origins(self):
+        return {f"http://127.0.0.1:{self.port}", f"http://localhost:{self.port}"}
+
+    @property
     def db_url(self) -> str:
         return f"sqlite:///{(self.data_dir / 'aura.db').as_posix()}"
 

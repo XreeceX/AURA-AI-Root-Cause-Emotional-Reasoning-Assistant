@@ -69,7 +69,7 @@ def test_health_endpoint(tmp_path, monkeypatch):
     monkeypatch.setattr(llm.settings, "data_dir", tmp_path)
     from app.main import app
 
-    with TestClient(app) as c:
+    with TestClient(app, base_url="http://127.0.0.1:8000") as c:
         r = c.get("/health")
         assert r.status_code == 200 and r.json()["ok"] is True
         assert c.get("/").status_code == 200

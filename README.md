@@ -2,7 +2,7 @@
 
 A personal AI assistant that runs on your own machine. Claude does the planning and writing; a local model handles anything private; your memory and profile stay on your disk.
 
-> Status: **Phase 0 (foundations)**. Command-line assistant with privacy routing and an audit log. Chat dashboard, memory, calendar and voice come in later phases.
+> Status: **Phase 1**. Chat dashboard with long-term memory, a local calendar, tool use, and an approval queue for anything destructive. Gmail/Google Calendar, voice and proactive briefs come in later phases. Design and decisions: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## How privacy works
 - **Your data lives outside this repo**, in a data folder (default: `AURA-data` next to the repo, e.g. `X:\AURA-data`; change with `AURA_DATA_DIR`). This repo is public, so nothing personal is ever committed.
@@ -13,7 +13,7 @@ A personal AI assistant that runs on your own machine. Claude does the planning 
 
 ## Setup
 1. Python 3.10+.
-2. Claude sign-in (once): `ant auth login`, or set `ANTHROPIC_API_KEY`. Never put keys in this repo.
+2. Claude: put your API key from the Claude Console in `.env` as `ANTHROPIC_API_KEY=` (the file is gitignored). Never put keys anywhere else in this repo.
 3. Local brain (for private requests): install [Ollama](https://ollama.com), set `OLLAMA_MODELS` to a folder on a big drive, then `ollama pull qwen3:8b` (or set `AURA_LOCAL_MODEL`).
 4. `python run.py init`, then edit the `me.yaml` it prints.
 
@@ -25,6 +25,8 @@ python run.py ask --dry-run "..."           # show exactly what would be sent; s
 python run.py ask --local "..."             # force the local model
 python run.py                               # start the dashboard at http://127.0.0.1:8000
 ```
+
+In the dashboard: chat, memory (add/delete), next-7-days calendar, the approval queue, and a list of what was last sent to Claude. Try: "Remember that I prefer window seats", "Add dentist tomorrow 3pm for an hour", "Delete the dentist event" (this one waits for your approval).
 
 ## Tests
 ```bash
@@ -40,7 +42,11 @@ backend/app/core/privacy.py   routing + redaction
 backend/app/core/audit.py     append-only audit log
 backend/app/core/llm.py       Claude + local model clients, `ask`
 backend/app/cli.py            command line
-backend/app/main.py           FastAPI app (health + dashboard)
-frontend/                     dashboard page
+backend/app/main.py           FastAPI app
+backend/app/api.py            HTTP endpoints (/api/...)
+backend/app/security.py       host/origin guards
+backend/app/models.py, db.py  persistence (SQLite + FTS5)
+backend/app/services/         agent, tools + approvals, memory, calendar
+frontend/                     dashboard
 profile.example.yaml          template for your profile
 ```
